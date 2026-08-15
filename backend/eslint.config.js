@@ -43,8 +43,9 @@ export default tseslint.config(
     },
   },
   // Repositories are the one layer allowed to touch a database client. The
-  // exception is server.ts, which owns the process lifecycle and so has to
-  // close the pool on shutdown.
+  // exceptions are server.ts, which owns the process lifecycle and so has to
+  // close the pool on shutdown, and scripts/, which is operator tooling with no
+  // request path to go through.
   {
     files: [
       'src/db/**/*.ts',
@@ -52,6 +53,7 @@ export default tseslint.config(
       'src/server.ts',
       'src/health/**/*.ts',
       'tests/**/*.ts',
+      'scripts/**/*.ts',
     ],
     rules: { 'no-restricted-imports': 'off' },
   },

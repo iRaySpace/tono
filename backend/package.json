@@ -19,7 +19,8 @@
     "test:watch": "vitest --project unit --project smoke",
     "test:isolation": "vitest run --project isolation --no-file-parallelism",
     "db:types": "supabase gen types typescript --local > src/db/database.types.ts",
-    "db:reset": "supabase db reset"
+    "db:reset": "supabase db reset",
+    "seed:platform-admin": "tsx --env-file-if-exists=.env scripts/seed-platform-admin.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.4",

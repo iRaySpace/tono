@@ -35,7 +35,7 @@ Requires Node 22 (there's a `.tool-versions` for asdf) and the
 ```bash
 npm install
 
-supabase start            # applies supabase/migrations, then seed.sql
+supabase start            # applies supabase/migrations
 supabase status           # prints the URL and keys
 
 cp .env.example .env      # fill in SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
@@ -50,24 +50,29 @@ curl localhost:8000/health
 real types instead of `any`, and it is currently hand-maintained to match the
 SQL.
 
-### Getting an account against seeded data
+### Seeding a platform admin
 
-`supabase/seed.sql` creates two schools — Melody Music School and Rivera
-Conservatory. Two on purpose: with only one tenant's data around, a cross-tenant
-bug returns the right answer for the wrong reason and stays invisible until CI.
+A platform admin is us: support and oversight across tenants, belonging to no
+organization (`profiles_org_matches_role` enforces the null `organization_id`).
 
-No staff accounts are seeded, because a `profiles` row needs a matching
-`auth.users` row and hand-writing those means reproducing Supabase's internal
-password format. Sign up normally instead — through the app's flow or Studio at
-<http://127.0.0.1:54323> — then attach yourself:
-
-```sql
-select seed_attach_admin('you@example.com', 'melody-music-school');
-
--- or land in the branch-scoped case, which is the one worth exercising by hand
-select seed_attach_admin('staff@example.com', 'melody-music-school',
-                         'staff', array['Makati']);
+```bash
+npm run seed:platform-admin -- --email you@example.com
+npm run seed:platform-admin -- --email you@example.com --password 'something-long'
 ```
+
+Reads `.env`, so it targets whatever project `SUPABASE_URL` points at — local or
+hosted. With no `--password` it invents one and prints it once. Also accepts
+`PLATFORM_ADMIN_EMAIL` / `PLATFORM_ADMIN_PASSWORD`, and `--first-name` /
+`--last-name`.
+
+Re-running against the same email is safe: it reuses the `auth.users` row, resets
+the password only when one is given, and moves an existing profile to
+`platform_admin` (clearing its organization in the same statement, which the
+check constraint requires).
+
+It is a script rather than SQL because a `profiles` row needs a matching
+`auth.users` row, and writing one by hand means reproducing Supabase's internal
+password format. Tenant accounts still come from the signup flow.
 
 ## API docs
 
@@ -247,4 +252,5 @@ service cannot tell which one produced a failure.
 | `npm test`                        | unit + smoke                             |
 | `npm run test:isolation`          | isolation suite (needs Supabase running) |
 | `npm run db:types`                | regenerate `src/db/database.types.ts`    |
-| `npm run db:reset`                | re-apply migrations + seed               |
+| `npm run db:reset`                | re-apply migrations                      |
+| `npm run seed:platform-admin`     | create/repair a platform admin account   |
