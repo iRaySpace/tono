@@ -1,12 +1,13 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import { corsOrigins } from './config/env.js';
+import { corsOrigins, isDevelopment } from './config/env.js';
 import { requestLogger } from './middleware/request-logger.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { apiRateLimit } from './middleware/rate-limit.js';
-import { healthRouter } from './health/health.routes.js';
+import { healthRouter } from './health/health.controller.js';
+import { docsRouter } from './docs/docs.routes.js';
 import { apiRouter } from './routes.js';
 
 /**
@@ -37,6 +38,13 @@ export function createApp(): Express {
 
   // Health sits above the rate limiter so a probe can never be throttled.
   app.use(healthRouter);
+
+  // So does /docs, on the two machines that serve it at all: one page load
+  // pulls a handful of swagger-ui assets, and reading the docs shouldn't spend
+  // a real client's request budget.
+  if (isDevelopment) {
+    app.use(docsRouter);
+  }
 
   app.use(apiRateLimit);
   app.use('/api/v1', apiRouter);

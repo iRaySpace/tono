@@ -22,6 +22,7 @@
     "db:reset": "supabase db reset"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^7.3.4",
     "@supabase/supabase-js": "^2.45.0",
     "cors": "^2.8.5",
     "express": "^5.0.0",
@@ -30,6 +31,7 @@
     "jose": "^5.9.0",
     "pino": "^9.4.0",
     "pino-http": "^10.3.0",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^3.23.8"
   },
   "devDependencies": {
@@ -38,8 +40,10 @@
     "@types/express": "^5.0.0",
     "@types/node": "^22.7.0",
     "@types/supertest": "^6.0.2",
+    "@types/swagger-ui-express": "^4.1.8",
     "eslint": "^9.11.0",
     "eslint-config-prettier": "^9.1.0",
+    "openapi3-ts": "^4.6.1",
     "prettier": "^3.3.3",
     "supertest": "^7.0.0",
     "tsx": "^4.19.1",

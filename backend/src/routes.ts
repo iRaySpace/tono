@@ -4,11 +4,11 @@ import {
   organizationRouter,
   platformRouter,
   signupRouter,
-} from './modules/organization/organization.routes.js';
-import { meRouter, profileRouter } from './modules/profile/profile.routes.js';
-import { branchRouter } from './modules/branch/branch.routes.js';
-import { studentRouter } from './modules/student/student.routes.js';
-import { guardianRouter } from './modules/guardian/guardian.routes.js';
+} from './modules/organization/organization.controller.js';
+import { meRouter, profileRouter } from './modules/profile/profile.controller.js';
+import { branchRouter } from './modules/branch/branch.controller.js';
+import { studentRouter } from './modules/student/student.controller.js';
+import { guardianRouter } from './modules/guardian/guardian.controller.js';
 
 export const apiRouter = Router();
 

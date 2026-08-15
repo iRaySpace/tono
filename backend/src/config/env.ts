@@ -52,6 +52,7 @@ export const env = loadEnv();
 
 export const isProduction = env.NODE_ENV === 'production';
 export const isTest = env.NODE_ENV === 'test';
+export const isDevelopment = env.NODE_ENV === 'development';
 
 /** `*` means "any origin"; otherwise an explicit list. */
 export const corsOrigins: string[] | '*' =

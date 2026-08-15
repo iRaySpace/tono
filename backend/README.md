@@ -13,11 +13,10 @@ The Spring Boot mental model, one-to-one:
 
 | Spring Boot         | Here                                                                |
 | ------------------- | ------------------------------------------------------------------- |
-| `@RestController`   | `*.controller.ts` — parse request, call service, shape response     |
+| `@RestController`   | `*.controller.ts` — the module's router, then one handler per route |
 | `@Service`          | `*.service.ts` — business rules; knows nothing about `req`/`res`    |
 | `@Repository`       | `*.repository.ts` — the only place that touches the Supabase client |
 | `@Valid` + DTO      | `*.schema.ts` — Zod schemas and the types inferred from them        |
-| `WebMvcConfigurer`  | `*.routes.ts`                                                       |
 | `@ControllerAdvice` | `middleware/error-handler.ts`                                       |
 
 Two rules that keep it honest, both enforced rather than documented:
@@ -68,6 +67,31 @@ select seed_attach_admin('you@example.com', 'melody-music-school');
 select seed_attach_admin('staff@example.com', 'melody-music-school',
                          'staff', array['Makati']);
 ```
+
+## API docs
+
+Swagger UI at [localhost:3000/docs](http://localhost:3000/docs), the spec itself
+at `/docs/openapi.json` (OpenAPI 3.1). Both sit above the rate limiter, so
+reading the docs never spends a client's request budget.
+
+The spec is **generated from the Zod schemas the routes already validate with**
+— `src/docs/paths/*.docs.ts` imports `createStudentSchema` and hands it to the
+registry, so a documented request body cannot drift from the enforced one. Only
+response shapes are declared by hand in `src/docs/schemas.ts`, because those are
+TypeScript types and a type erases at runtime.
+
+What that leaves is one gap: a route added without a `*.docs.ts` entry. The
+coverage assertion in `tests/smoke/docs.test.ts` compares the documented
+operations against the ones the routers actually mount and fails on either
+direction, so adding an endpoint means adding its docs in the same commit.
+
+Authorizing in the UI: paste a Supabase access token into **Authorize** (see the
+section above for getting one). It persists across reloads.
+
+Served only when `NODE_ENV=development`, with no flag to loosen that. The spec
+holds no secrets, but a public listing of every route is free reconnaissance,
+and that argument applies to a staging box as much as to production — anywhere
+else, `/docs` is a 404.
 
 ## Tests
 

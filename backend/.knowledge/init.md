@@ -1291,6 +1291,20 @@ here.**
 `GET /me` cases. If the composite-FK embed does resolve cleanly against live
 PostgREST, item 3's first half is a free simplification.
 
+**4. `*.routes.ts` is gone; the router lives in `*.controller.ts`.**
+
+§1 and §2 give every module six files, one of which wires five routes and does
+nothing else. Merged: a controller now opens with its `Router` — the URL map is
+the first thing you read — and the handlers follow under a `/* Handlers */`
+banner. The handlers stopped being exported in the move, since the router beside
+them is the only caller.
+
+`health.routes.ts` became `health.controller.ts` for the same reason, so every
+HTTP entry point in the tree is named the same way.
+
+*Verify:* `tests/smoke/docs.test.ts` walks each router's stack and asserts it
+against the OpenAPI document, so a route lost in the merge fails the suite.
+
 **Also worth knowing:** the composite FK constraints are named explicitly in
 `0001_init.sql` (`student_branches_student_fkey` and friends). PostgREST
 resolves embedded resources by constraint name, and auto-generated names are
