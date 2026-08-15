@@ -1,5 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { SessionStore } from '../../core/auth/session.store';
+import { destinationFor } from '../../core/guards/destinations';
 import { AuthPageLayoutComponent } from '../../shared/layout/auth-page-layout/auth-page-layout.component';
 import { SigninFormComponent } from './components/signin-form/signin-form.component';
 
@@ -20,16 +22,36 @@ export class SignInPage {
 
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly session = inject(SessionStore);
+
+  /** Why they were sent back here, if they were. Set by `destinationFor`. */
+  readonly wasRevoked =
+    this.route.snapshot.queryParamMap.get('reason') === 'revoked';
 
   /**
-   * TODO: ask the session state before navigating. A session proves the person
-   * exists, not that they have an organization — once `GET /me` is wired, this
-   * routes to `/onboarding` when there is no profile yet and to `/verify-email`
-   * when the address is unconfirmed. Until then the dashboard is the only place
-   * to land.
+   * A session proves the person exists, not that they have a school. Ask the
+   * store — `refreshMe()` re-resolves from the session that was just created
+   * and reports the state it landed in — and let one table decide where that
+   * state belongs.
+   *
+   * `returnUrl` is honoured only for a fully provisioned account; for anyone
+   * else the deep link they wanted is behind the very step they still owe.
    */
   onSignedIn() {
-    void this.router.navigateByUrl(this.returnUrl());
+    void this.session.refreshMe().then((state) => {
+      void this.router.navigateByUrl(
+        state === 'ready' ? this.returnUrl() : destinationFor(this.router, state),
+      );
+    });
+  }
+
+  /**
+   * An unconfirmed address never gets a session, so there is nothing for the
+   * store to resolve — the email is carried over in navigation state, exactly
+   * as sign-up does it.
+   */
+  onNeedsVerification(email: string) {
+    void this.router.navigate(['/verify-email'], { state: { email } });
   }
 
   /**

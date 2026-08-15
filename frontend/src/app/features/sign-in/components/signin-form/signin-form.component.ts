@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { LabelComponent } from '../../../../shared/components/form/label/label.component';
@@ -38,8 +38,22 @@ export class SigninFormComponent {
     password: ['', [Validators.required]],
   });
 
+  /**
+   * A message from whatever sent the person here — today only the deactivated
+   * account bounce. Shown above the form and cleared by a successful submit.
+   */
+  @Input() notice: string | null = null;
+
   /** Emitted on a successful submit, so the page owns where to go next. */
   @Output() signedIn = new EventEmitter<void>();
+
+  /**
+   * Sign-in failed because the address was never confirmed. Not really an
+   * error — it is the `unverified` row of the state machine arriving through a
+   * failed password grant instead of through a session, so the page sends them
+   * to the same screen it would have.
+   */
+  @Output() needsVerification = new EventEmitter<string>();
 
   showPassword = false;
   submitting = false;
@@ -83,6 +97,12 @@ export class SigninFormComponent {
       },
       error: (error: unknown) => {
         this.submitting = false;
+
+        if (error instanceof AuthFailure && error.code === 'email_not_confirmed') {
+          this.needsVerification.emit(this.form.getRawValue().email);
+          return;
+        }
+
         // The form keeps its values on failure — a rate limit or a typo in one
         // field shouldn't cost the other one.
         this.errorMessage =

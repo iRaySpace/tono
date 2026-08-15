@@ -1,4 +1,5 @@
 <app-auth-page-layout>
   <app-signin-form class="flex flex-col flex-1 w-full overflow-y-auto lg:w-1/2 no-scrollbar"
-    (signedIn)="onSignedIn()" />
+    [notice]="wasRevoked ? 'This account has been deactivated. Contact your school administrator.' : null"
+    (signedIn)="onSignedIn()" (needsVerification)="onNeedsVerification($event)" />
 </app-auth-page-layout>

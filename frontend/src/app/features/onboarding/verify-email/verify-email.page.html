@@ -1,0 +1,56 @@
+<app-auth-page-layout>
+  <div class="flex flex-col flex-1 w-full overflow-y-auto lg:w-1/2 no-scrollbar">
+    <div class="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
+    <div>
+      <div class="mb-5 sm:mb-8">
+        <h1 class="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
+          Confirm your email
+        </h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          @if (email(); as address) {
+          We sent a confirmation link to
+          <span class="font-medium text-gray-800 dark:text-white/90">{{ address }}</span>.
+          Open it to activate your account — you can leave this page open.
+          } @else {
+          We sent you a confirmation link. Open it to activate your account.
+          }
+        </p>
+      </div>
+
+      @if (sent()) {
+      <div class="p-4 mb-5 text-sm rounded-lg text-success-600 bg-success-50 dark:bg-success-500/10 dark:text-success-400">
+        Sent. Check your inbox, and your spam folder if it isn't there.
+      </div>
+      }
+
+      @if (errorMessage(); as message) {
+      <div class="p-4 mb-5 text-sm rounded-lg text-error-600 bg-error-50 dark:bg-error-500/10 dark:text-error-400">
+        {{ message }}
+      </div>
+      }
+
+      <div class="space-y-5">
+        <button type="button" (click)="resend()" [disabled]="sending() || cooldown() > 0 || !email()"
+          class="flex items-center justify-center w-full px-4 py-3 text-sm font-medium text-white transition rounded-lg bg-brand-500 shadow-theme-xs hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300">
+          @if (sending()) { Sending… }
+          @else if (cooldown() > 0) { Resend in {{ cooldown() }}s }
+          @else { Resend the email }
+        </button>
+
+        <p class="text-sm text-center text-gray-700 dark:text-gray-400">
+          Wrong address?
+          @if (canSignOut()) {
+          <button type="button" (click)="signOut()" class="text-brand-500 hover:text-brand-600 dark:text-brand-400">
+            Sign out and start over
+          </button>
+          } @else {
+          <a routerLink="/signup" class="text-brand-500 hover:text-brand-600 dark:text-brand-400">
+            Start over
+          </a>
+          }
+        </p>
+      </div>
+    </div>
+    </div>
+  </div>
+</app-auth-page-layout>

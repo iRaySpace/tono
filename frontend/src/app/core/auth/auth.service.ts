@@ -28,9 +28,11 @@ export class AuthService {
         email,
         password,
         options: {
-          // Where the confirmation link lands. Point this at the verified-email
-          // screen once it exists.
-          emailRedirectTo: `${window.location.origin}/signin`,
+          // The confirmation link should land where the work is: creating the
+          // school is the next thing that happens. Both ways of being wrong are
+          // free — no session and `authGuard` sends them to `/signin`, an
+          // existing school and `onboardingGuard` forwards to the dashboard.
+          emailRedirectTo: `${window.location.origin}/onboarding`,
         },
       }),
     ).pipe(
@@ -58,6 +60,27 @@ export class AuthService {
       map((response) => {
         if (response.error) throw toFailure(response.error);
         return response.data.session;
+      }),
+    );
+  }
+
+  /**
+   * Re-sends the sign-up confirmation mail.
+   *
+   * Supabase rate-limits this hard, so the caller owns a cooldown — a 429 here
+   * reads to the person as a broken button rather than as "you already have
+   * one in your inbox".
+   */
+  resendConfirmation(email: string): Observable<void> {
+    return from(
+      this.supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: `${window.location.origin}/onboarding` },
+      }),
+    ).pipe(
+      map(({ error }) => {
+        if (error) throw toFailure(error);
       }),
     );
   }

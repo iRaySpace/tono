@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthPageLayoutComponent } from '../../shared/layout/auth-page-layout/auth-page-layout.component';
 import { SignupFormComponent } from './components/signup-form/signup-form.component';
 import { SignUpResult } from '../../core/auth/auth.types';
@@ -18,11 +19,20 @@ import { SignUpResult } from '../../core/auth/auth.types';
 })
 export class SignUpPage {
 
+  private readonly router = inject(Router);
+
   /**
-   * TODO: navigate to the verify-email screen, then to organization setup —
-   * the school is created after the address is confirmed.
+   * Straight to the holding screen. The address rides along in navigation
+   * state because there is no session yet to read it from — Supabase issues one
+   * only once the confirmation link is opened.
+   *
+   * If confirmation is ever turned off, `needsEmailVerification` is false and a
+   * session already exists, so the school setup is the next screen instead.
    */
   onSignedUp(result: SignUpResult) {
-    console.info('[sign-up] registered', result.email);
+    void this.router.navigate(
+      [result.needsEmailVerification ? '/verify-email' : '/onboarding'],
+      { state: { email: result.email } },
+    );
   }
 }

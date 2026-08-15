@@ -1,21 +1,26 @@
-# features/onboarding — plan
+# features/onboarding
 
-What happens between "account created" and "inside the app". Nothing in here
-exists yet; this is the design, written before the code so the decisions are
-arguable while they're still cheap.
+What happens between "account created" and "inside the app": confirm the
+address, land back in the app, create the school, become its admin, enter the
+dashboard.
 
-Sign-up ends at "check your inbox" ([features-sign-up.md](./features-sign-up.md)).
-The backend's self-serve provisioning route
-(`../../backend/.knowledge/modules-organization.md`) is live and waiting. The
-missing middle is: confirm the address, land back in the app, create the school,
-become its admin, enter the dashboard.
+This was written as a plan before the code and has been rewritten as built.
+Two things in the plan turned out to be wrong, and both are called out where
+they bite — the guard on `/verify-email` and the way the two 409s are told
+apart.
+
+Sign-up ends at "check your inbox" ([features-sign-up.md](./features-sign-up.md)),
+sign-in is live ([features-sign-in.md](./features-sign-in.md)), and the
+backend's self-serve provisioning route
+(`../../backend/.knowledge/modules-organization.md`) was already waiting. This
+feature is the middle, plus the `core/` plumbing every later screen reuses.
 
 ## The state machine
 
-Every route decision in the app answers the same three questions, in order.
-Writing them once as a single derived state is the whole design — guards, the
-post-verification redirect, and the "resume an abandoned signup" case all fall
-out of it instead of each inventing their own checks.
+Every route decision in the app is a function of one derived value. Writing it
+once is the whole design — guards, the post-verification redirect, and the
+"resume an abandoned signup" case all fall out of it instead of each inventing
+their own checks.
 
 | Session | Email confirmed | `GET /me` | State | Where the user belongs |
 | --- | --- | --- | --- | --- |
@@ -23,72 +28,106 @@ out of it instead of each inventing their own checks.
 | yes | no | — | `unverified` | `/verify-email` |
 | yes | yes | 401 | `unprovisioned` | `/onboarding` |
 | yes | yes | 200 | `ready` | the dashboard |
-| yes | yes | 200, `profile.status = inactive` | `revoked` | `/signin` with a message |
+| yes | yes | 200, `profile.status = inactive` | `revoked` | `/signin?reason=revoked` |
 
 `unprovisioned` is a **normal state**, not an error. A person who closes the tab
 after confirming their email comes back to exactly this row and finishes. The
 backend is built the same way on purpose: a confirmed user with no profile 401s
 everywhere except `POST /organizations`.
 
+The `revoked` row is **defensive, not reachable today**. `requireAuth` rejects
+an inactive profile with a 401 before `getMe` runs, so `/me` never answers 200
+with `status = 'inactive'`. The code stays because the check is one comparison
+and the alternative is a silent misroute if the backend ever softens that gate.
+The reachable path to `revoked` is the `ACCOUNT_INACTIVE` code below, which does
+not exist yet.
+
+`destinationFor()` in `core/guards/destinations.ts` is that last column as
+code — one table, so two guards can disagree about *what they require* but never
+about where a given person should have been sent instead.
+
 ### Reading "unprovisioned" off a 401
 
-The backend returns `UNAUTHORIZED` / 401 for *both* "no profile yet" and "bad
-token" — same code, different message. The frontend must not branch on that
-message string.
+The backend returns `UNAUTHORIZED` / 401 for *both* "no profile yet" and
+"account is inactive" — same code, different message. `stateFromMeFailure()`
+does not branch on that message string, and shouldn't: rewording an error
+message is not supposed to change routing.
 
-The reliable read is contextual: **a 401 from `/me` while a live Supabase
-session exists and the token was just attached** means the session is fine and
-the profile is missing → `unprovisioned`. A 401 with no session means
-`anonymous`. That works today with no backend change.
+The read is contextual instead: a 401 from `/me` while a live Supabase session
+exists and the token was just attached means the session is fine and the profile
+is missing → `unprovisioned`.
 
-It is fragile in one direction only — an inactive profile also 401s from
-`requireAuth`, and would be misread as `unprovisioned`, sending a deactivated
-staff member to the org-creation screen where they'd get a 409. Ugly, not
-dangerous.
+It is wrong in one direction only — a deactivated staff member is read as
+`unprovisioned` and sent to the org-creation screen, where they get a 409.
+Ugly, not dangerous, and the 409 handling below lands them somewhere sane
+anyway.
 
 **Ask the backend for distinct codes** (`NOT_PROVISIONED`, `ACCOUNT_INACTIVE`
-alongside plain `UNAUTHORIZED`) and this stops being a heuristic. Build against
-the heuristic; switch the moment the codes land. One `switch` in
-`session.store.ts`, nowhere else.
+alongside plain `UNAUTHORIZED`) and this stops being a heuristic. The `switch`
+in `session.store.ts` already has both cases; they are dead branches until the
+codes land, and nothing else in the app changes when they do.
 
-## What has to exist in `core/` first
+### What a *failed* `/me` means
 
-Onboarding is the first screen that talks to *our* API, so it pays for the
-plumbing every later feature reuses. Build this before the screens.
+Not every failure is a 401. The store retries twice on anything transient
+(`status === 0` or `>= 500`) and then, having learned nothing, still settles on
+`unprovisioned`.
+
+That is a deliberate choice of the least-bad wrong answer, and it rests on
+`/onboarding` being the one screen that recovers from it on its own: someone who
+*does* have a school submits the form, gets a 409, and the 409 path re-asks
+`/me` and forwards them to the dashboard. Every other state would strand them.
+
+## `core/`
+
+Onboarding is the first screen that talks to *our* API, so it paid for the
+plumbing:
 
 ```
 src/app/core/
-  auth/auth.service.ts        + signIn, signOut, session(), currentUser(), onAuthStateChange
-  auth/session.store.ts       the state machine above, as signals
-  http/api.interceptor.ts     Bearer token + apiUrl prefix + envelope/error unwrap
-  http/api.types.ts           DataEnvelope<T>, ListEnvelope<T>, ApiError
+  auth/auth.service.ts        + resendConfirmation()
+  auth/session.store.ts       the state machine, as signals
+  http/api.interceptor.ts     apiUrl prefix + bearer token + typed errors
+  http/api.types.ts           DataEnvelope<T>, ListEnvelope<T>, ApiError, ApiIssue
+  http/unwrap.ts              unwrapData() / unwrapList() operators
+  guards/destinations.ts      state -> UrlTree; the last column of the table above
   guards/auth.guard.ts        requires a session
-  guards/onboarding.guard.ts  requires `unprovisioned` — bounces `ready` to the dashboard
-  guards/app.guard.ts         requires `ready`   — bounces `unprovisioned` to /onboarding
+  guards/app.guard.ts         requires `ready`
+  guards/onboarding.guard.ts  requires `unprovisioned`
+  guards/guest.guard.ts       /signin + /signup; forwards anyone mid-flow
   me/me.service.ts            GET /me
   me/me.types.ts              Me { profile, organization | null }
 ```
 
 ### `provideHttpClient` + the interceptor
 
-`app.config.ts` gains `provideHttpClient(withInterceptors([apiInterceptor]))`.
-The interceptor does three things, and nothing else:
+`app.config.ts` gained `provideHttpClient(withInterceptors([apiInterceptor]))`.
+The interceptor does three things:
 
-1. Prefixes relative URLs with `environment.apiUrl` (already sitting unused in
-   the environment files).
+1. Prefixes relative URLs with `environment.apiUrl`. Absolute URLs pass through
+   untouched — and Supabase's own client uses `fetch` directly, so it never
+   reaches the interceptor at all.
 2. Attaches `Authorization: Bearer <access_token>` from
    `supabase.auth.getSession()`. Async, so the interceptor is
    `from(getSession()).pipe(switchMap(...))`. `getSession()` refreshes an
-   expired token itself — do not cache the string, or the app starts sending
-   dead tokens an hour into a session.
+   expired token itself — the token is never cached, or the app starts sending
+   dead ones an hour into a session.
 3. Maps a failed response's `{ error: { code, message, details, requestId } }`
    into a typed `ApiError` so components print `message` and branch on `code`.
-   The backend guarantees that envelope on every error; unwrapping it in one
-   place is the point of it existing.
+
+`ApiError.status === 0` with code `NETWORK_ERROR` is the request never landing:
+offline, DNS, or a CORS rejection. `isTransient` folds that in with 5xx for
+retry decisions.
+
+**Success envelopes are not unwrapped here**, which the plan had sketched
+otherwise. An interceptor that rewrites response bodies makes
+`HttpClient.get<T>()` lie about its type — every call site would declare `T` and
+receive `{ data: T }`. The unwrap is an rxjs operator in `http/unwrap.ts` that
+services apply themselves, which keeps the generic honest.
 
 A 401 does **not** auto-redirect from inside the interceptor. `/me` returning
 401 is load-bearing signal for the state machine, and an interceptor that
-redirects on it would make `unprovisioned` unreachable.
+redirected on it would make `unprovisioned` unreachable.
 
 ### `SessionStore`
 
@@ -98,25 +137,46 @@ Root-provided, signal-based, the single source of truth:
 session()        // Supabase Session | null
 me()             // Me | null
 state()          // 'loading' | 'anonymous' | 'unverified' | 'unprovisioned' | 'ready' | 'revoked'
-refreshMe()      // re-runs GET /me; called after org creation and after sign-in
+organization()   // me()?.organization ?? null
+isSuspended()    // organization()?.status === 'suspended'
+settled()        // Observable<SessionState>, first non-'loading' value
+refreshMe()      // Promise<SessionState>; forces a re-resolve
 ```
 
-Subscribes to `supabase.auth.onAuthStateChange` so a sign-out in another tab
-propagates. `state()` starts at `loading`; guards must wait for it to settle
-rather than treating `loading` as `anonymous` — otherwise a hard refresh on a
-deep link bounces to `/signin` before Supabase has restored the session from
-storage. Guards return an Observable/Promise that waits on the first
-non-`loading` value.
+It subscribes to `supabase.auth.onAuthStateChange` and **never calls
+`getSession()` at startup**. That is load-bearing for the confirmation link:
+supabase-js processes the URL fragment during its own initialization and only
+then emits `INITIAL_SESSION`, so a store that listens is guaranteed to see the
+post-confirmation session, while a store that asks might race it.
+
+`state()` starts at `loading`; guards wait on `settled()` rather than treating
+`loading` as `anonymous` — otherwise a hard refresh on a deep link bounces a
+signed-in person to `/signin` before Supabase has read storage.
+
+Two pieces of bookkeeping that aren't obvious:
+
+- **Identity key.** Re-resolving is keyed on `${user.id}:${email_confirmed_at}`,
+  not on the session object. Token refresh fires an auth event roughly hourly
+  with a new access token and the same person; keying on the token would spend a
+  `/me` an hour to learn nothing. Confirmation is *in* the key because opening
+  the link is exactly the transition that must force a re-resolve.
+- **In-flight dedupe.** Supabase can fire several events in one tick on a cold
+  start (`INITIAL_SESSION` then `TOKEN_REFRESHED`), and the identity check
+  doesn't cover them because the state is still `loading` for all of them. A
+  pending promise is reused instead. `refreshMe()` sets `force` and deliberately
+  **does not** join an in-flight resolve — after creating a school it must not
+  be handed the answer to a `/me` that was already on the wire before the school
+  existed.
 
 `refreshMe()` after provisioning is not optional: the backend calls
-`invalidateProfile(userId)` on its side, but the frontend's copy of `me()` is
+`invalidateProfile(userId)` on its side, but this store's copy of `me()` is
 still `null` until it re-asks.
 
 ## The screens
 
 ```
 src/app/features/onboarding/
-  onboarding.routes.ts                 lazy; provides OnboardingService
+  onboarding.routes.ts                 two lazy entry points
   verify-email/
     verify-email.page.ts / .html       the "confirm your address" holding screen
   create-organization/
@@ -126,41 +186,57 @@ src/app/features/onboarding/
   onboarding.types.ts                  CreateOrganizationInput, Organization
 ```
 
-Routes, both lazy, both outside `AppLayoutComponent` (no sidebar for someone
-with no school):
+Both lazy, both outside `AppLayoutComponent` — a sidebar full of links to a
+school that doesn't exist yet is worse than no sidebar. `onboarding.routes.ts`
+exports **two** route arrays rather than one, because the screens sit at two
+top-level paths and only one of them wants `OnboardingService` provided.
 
 | Path | Guard | Screen |
 | --- | --- | --- |
-| `/verify-email` | `authGuard` | holding screen + resend |
+| `/verify-email` | none | holding screen + resend |
 | `/onboarding` | `authGuard` + `onboardingGuard` | create the school |
 
-### `/verify-email`
+### `/verify-email` has no guard — the plan was wrong
 
-Reached two ways: right after sign-up (redirect from the sign-up page's
-`signedUp` handler, carrying the email), and by anyone whose state resolves to
-`unverified`.
+The plan put `authGuard` on it. That would have broken the primary path into
+the screen: with email confirmation on, `supabase.auth.signUp()` returns a user
+and **no session**, so the person arriving straight from sign-up is `anonymous`,
+and `authGuard` would have bounced them to `/signin` — stranding the flow at
+precisely the step this feature exists to fix.
 
-- Shows the address, a "resend" button
-  (`supabase.auth.resend({ type: 'signup', email })`) with a client-side cooldown
-  — Supabase rate-limits resends and a 429 here reads as a broken button.
-- Polls nothing. `onAuthStateChange` fires when the confirmation link lands and
-  `detectSessionInUrl` turns the fragment into a session; the store's `state()`
-  flips to `unprovisioned` and the guard moves the user on.
-- Handles the second-device case: link opened in a different browser than the
-  one that signed up. That browser has a session but no memory of the flow —
-  which is fine, the state machine doesn't depend on flow memory.
+The route is open. It is safe open: it displays an address the visitor just
+typed and re-sends a mail to it. The page redirects *itself* off `state()`
+instead — `unverified` stays, anything else goes to `destinationFor()`, and
+`anonymous` with no address to show falls back to `/signin`.
 
-**Change in sign-up:** `emailRedirectTo` moves from `${origin}/signin` to
-`${origin}/onboarding`. The confirmation link should land where the work is; if
-the session didn't materialize, `authGuard` sends them to `/signin` anyway, and
-if they somehow already have a school, `onboardingGuard` forwards to the
-dashboard. Both bounces are free — the redirect target only has to be right in
-the common case.
+Otherwise as designed:
+
+- Shows the address and a "resend" button
+  (`supabase.auth.resend({ type: 'signup', email })`) behind a 60-second
+  client-side cooldown. The cooldown also starts on *failure*, because the most
+  likely failure is Supabase's own rate limit and letting someone hammer the
+  button only deepens it.
+- The address comes from navigation state (sign-up hands it over, since there is
+  no session to read it from), falling back to `history.state` so a reload keeps
+  it, and is overwritten by the session's own address once one exists.
+- Polls nothing. Opening the link gives Supabase a session — in this tab via
+  `detectSessionInUrl`, in any tab via `onAuthStateChange` — the store flips to
+  `unprovisioned`, and the page's effect moves the user on.
+- The second-device case needs no code. A link opened in a different browser has
+  a session and no memory of the flow, and the state machine never asked for
+  one.
+- "Sign out and start over" when there's a session; a link to `/signup` when
+  there isn't.
+
+**Changed in sign-up:** `emailRedirectTo` moved from `${origin}/signin` to
+`${origin}/onboarding`, and `signedUp` stopped being a `console.info` — it now
+navigates to `/verify-email` carrying the email (or straight to `/onboarding` if
+confirmation is ever turned off and a session already exists).
 
 ### `/onboarding` — create the school
 
-One required field. Resist adding more: every extra field on this screen is a
-person who doesn't finish, and every one of them is editable later under
+One required field. Resist adding more: every extra field here is a person who
+doesn't finish, and every one of them is editable later under
 `PATCH /organization`.
 
 | Control | Validators | Maps to |
@@ -168,6 +244,10 @@ person who doesn't finish, and every one of them is editable later under
 | `name` | required, max 120 | `name` — the school |
 | `first_name` | optional, max 80 | prefills the admin profile |
 | `last_name` | optional, max 80 | prefills the admin profile |
+
+Limits mirror the backend's Zod schema, so a 400 from this screen means the two
+drifted. Empty optional fields are omitted from the payload rather than sent as
+`""`.
 
 `timezone` / `currency` / `locale` / `default_country` are **not on the form**.
 The backend defaults them to `Asia/Manila` / `PHP` / `en-PH` / `Philippines`,
@@ -182,87 +262,139 @@ tenant id in a request body is the classic multi-tenant leak.
 
 Reuses `shared/components/form/label` and `input-field` as-is; they already
 implement `ControlValueAccessor`. The layout is `auth-page-layout` — same
-pre-app furniture as sign-up, so the flow looks continuous.
+pre-app furniture as sign-up, so the flow looks continuous. A "sign out" link
+sits under the form: it is the only escape for someone invited as staff who
+signed up by mistake, and it was there from day one on purpose.
 
-### Error states this screen must actually render
+#### Where the column classes go
+
+`auth-page-layout` projects its content into a flex row and expects the
+projected child to be the left column — so the column classes belong on the
+**host element**, `<app-organization-form class="flex flex-col justify-center
+flex-1 w-full">`, not on the component's own root `<div>`.
+
+This shipped wrong the first time and is worth stating plainly: an Angular
+component's host element is `display: inline` unless something says otherwise.
+Putting `flex-1 justify-center` inside the template gives them no flex parent to
+resolve against, and the form renders top-aligned instead of centered, with no
+error anywhere. `signup-form` already did it the right way — the classes are on
+`<app-signup-form>` in `sign-up.page.html` — which is why the bug was visible
+only by comparing the two screens side by side.
+
+`/verify-email` is immune to this by accident: its column is plain `<div>`s in
+the page template, with no component host in the chain.
+
+One consequence left standing: the sign-out footer is a **sibling** of the form,
+so `justify-center` centers the form in the space above that line rather than in
+the viewport. If that reads as sitting high, the fix is to move the footer
+inside the centered block — which means the page passing the sign-out action
+into the form rather than rendering it alongside, since the action is page
+state.
+
+### Error states this screen actually renders
 
 Not a generic "something went wrong". Each of these is reachable and each wants
 a different next action:
 
 | Status / code | Cause | What the screen does |
 | --- | --- | --- |
-| 403 | email not confirmed | swap in "confirm your address first" + link to `/verify-email` |
-| 403 | account has no email | dead end; support message |
-| 409 `CONFLICT` | already belongs to an organization | not an error — `refreshMe()` and navigate to the dashboard |
-| 409 | slug exhausted after 5 attempts | "that name is taken, try a variation" — tied to `name`, not a page banner |
-| 429 `RATE_LIMITED` | `signupRateLimit` | "too many attempts, try again in a few minutes"; keep the form filled |
-| 400 `VALIDATION_ERROR` | shouldn't happen | map `details` back onto controls; the client validators are the real guard |
-| 5xx | — | retry affordance, form state preserved |
+| 403 | email not confirmed | the server's message + a link to `/verify-email` |
+| 403 | account has no email | dead end; the server's message, no link |
+| 409 `CONFLICT` | already belongs to an organization | not an error — navigate to the dashboard |
+| 409 `CONFLICT` | slug exhausted after 5 attempts | "that name is taken, try a variation", tied to `name` |
+| 429 `RATE_LIMITED` | `signupRateLimit` | "wait a few minutes"; form keeps its values |
+| 400 `VALIDATION_ERROR` | shouldn't happen | `details` mapped back onto controls |
+| 5xx / network | — | retry affordance, form state preserved |
+
+The two 403s share a status and differ only in message, and there is no
+alternative signal — so this one *does* test the message (`/confirm/i`), and
+only to decide whether to render a link. Getting it wrong costs a missing link,
+not a wrong route.
+
+The two 409s share a status **and** a code, and the plan had no answer for
+telling them apart. Matching on their messages would have been the obvious one
+and a bad one. Instead the form re-asks `GET /me`: only "you already have a
+school" leaves the account `ready`. Same signal the backend actually changed,
+no string matching, and it self-corrects if the 401 heuristic above sent a
+provisioned person here by mistake.
 
 The 409-is-success case matters more than it looks: it's what a double-submit
 and a stale tab both produce, and treating it as an error strands someone whose
 school already exists.
 
-On success: `created` returns the `Organization`; the service calls
-`refreshMe()` and only then navigates. Navigating first races the guard — the
+400 `details` arrive as flattened Zod issues — `[{ path: 'body.name', message,
+code }]`, dotted and prefixed with the request part. `toIssues()` narrows the
+`unknown`, and the last path segment is the control name. Server-side field
+errors clear as soon as the person edits that field.
+
+On success: `OnboardingService.createOrganization()` calls `refreshMe()` *as
+part of the call* and only then emits. Navigating first races the guard — the
 dashboard's `appGuard` would see `me() === null` and bounce back to
 `/onboarding`.
 
 ## Guarding the rest of the app
 
-`app.routes.ts` today is entirely open — the dashboard renders for anyone.
-Onboarding is meaningless without closing that, because "the app" is where a
-provisioned user goes and there's currently nothing keeping an unprovisioned one
-out.
+`app.routes.ts` was entirely open — the dashboard rendered for anyone.
+Onboarding is meaningless without closing that. A minimum-viable pass,
+deliberately not a rewrite:
 
-Minimum viable pass, deliberately not a rewrite of `app.routes.ts`:
-
-- `AppLayoutComponent`'s route gets `canActivate: [authGuard, appGuard]`. One
+- `AppLayoutComponent`'s route got `canActivate: [authGuard, appGuard]`. One
   line, covers every child.
-- `/signin` and `/signup` get a `guestGuard` that forwards an already-`ready`
-  user to the dashboard.
+- `/signin` and `/signup` got `guestGuard`, which forwards anyone mid-flow to
+  where they left off. `revoked` is allowed through: `/signin` is where the
+  "this account has been deactivated" message renders, so bouncing it away would
+  hide the explanation.
 - The TailAdmin demo pages keep their titles and their eagerness. Converting
-  them is a separate pass and shouldn't block this one.
+  them is a separate pass.
 
-## Sequencing
+`sign-in.page.ts` stopped assuming the dashboard: it calls `refreshMe()` and
+routes on the state it comes back with. `returnUrl` is honoured only for a
+`ready` account — for anyone else the deep link they wanted is behind the very
+step they still owe. The `?reason=revoked` query param feeds a `notice` input on
+`signin-form`.
 
-Each step is independently shippable and each leaves the app working.
+Signing in with an unconfirmed address is the same `unverified` row arriving
+through a failed password grant rather than through a session: Supabase answers
+`email_not_confirmed` and issues nothing. The form emits `needsVerification`
+with the address and the page navigates to `/verify-email` carrying it — which
+is also the second reason that screen cannot require a session.
 
-1. **Core plumbing** — `provideHttpClient`, `apiInterceptor`, `me.service`,
-   `SessionStore`, `AuthService.signIn/signOut`. Verifiable with one console
-   call; no UI yet.
-2. **Guards** — `authGuard`, `appGuard`, `onboardingGuard`, `guestGuard`, wired
-   into `app.routes.ts`. The app becomes closed.
-3. **`/verify-email`** + repointing `emailRedirectTo`. Sign-up's `signedUp`
-   handler stops being a `console.info`.
-4. **`/onboarding`** — the form, `POST /organizations`, the error table above,
-   `refreshMe()`, redirect to the dashboard.
-5. **Sign-in conversion** — `pages/auth-pages/sign-in` is still the old
-   template pattern with a dead submit handler. It has to do a real
-   `signInWithPassword` before any of this is usable end to end. Arguably step
-   0; it's listed here because onboarding can be built and tested against a
-   session created in the sign-up flow.
-6. **Suspension banner** — `me().organization.status === 'suspended'` renders a
-   banner in `AppLayoutComponent`. Advisory only; no middleware enforces it, so
-   the frontend is the entire feature.
+## What shipped
 
-Steps 1–2 are the ones with real design risk. 3–6 are mostly forms.
+All of it, in the plan's order, except step 5 (sign-in conversion) which was
+already done before this pass started:
+
+1. Core plumbing — interceptor, `me.service`, `SessionStore`.
+2. Guards, wired into `app.routes.ts`. The app is now closed.
+3. `/verify-email` + repointing `emailRedirectTo`.
+4. `/onboarding` — the form, `POST /organizations`, the error table.
+5. *(already done)* Sign-in against Supabase; this pass gave it a destination.
+6. Suspension banner — `isSuspended()` renders it in `AppLayoutComponent`.
+   Advisory only; no middleware enforces it, so the frontend is the entire
+   feature.
+
+`ng build` passes and both screens render — the centering bug above was found
+by looking at `/onboarding`, not by reading it. What is **not** yet exercised is
+anything behind a running backend: `ready`, both 409 branches, the 400 mapping
+and the suspension banner are verified by construction only.
 
 ## Open questions
 
-- **Does an unprovisioned user get a way out?** Right now the only escape from
-  `/onboarding` is creating a school or signing out. Someone invited as staff
-  who signs up by mistake lands here permanently. A "sign out" link in the
-  corner is the cheap answer; it should be there from day one.
 - **Invited staff never touch this flow.** They arrive through Supabase's invite
   email with a profile already provisioned, so they resolve straight to `ready`.
   That path needs a set-your-password screen, which is *not* onboarding —
   different feature folder, same `SessionStore`.
-- **CORS.** The backend allows an origin list from env; `localhost:4200` has to
-  be in it before step 1 shows anything but a network error.
+- **The distinct 401 codes.** `NOT_PROVISIONED` / `ACCOUNT_INACTIVE` would turn
+  two heuristics into two lookups and make the `revoked` state reachable. The
+  `switch` is already there.
+- **CORS.** The backend's `CORS_ORIGINS` defaults to `*`, so `localhost:4200`
+  works out of the box — but the moment that env var is set to an explicit list
+  in any environment, this app's origin has to be in it or every call fails as
+  `NETWORK_ERROR` with no server-side trace.
 
 ## Related
 
 - [features-sign-up.md](./features-sign-up.md) — the screen before this one
+- [features-sign-in.md](./features-sign-in.md) — the other way in
 - `../../backend/.knowledge/modules-organization.md` — `POST /organizations`, slug derivation, the 409s
 - `../../backend/.knowledge/modules-profile.md` — `GET /me`, the admin profile this creates, cache invalidation

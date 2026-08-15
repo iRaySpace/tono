@@ -9,6 +9,12 @@
       </p>
     </div>
 
+    @if (notice) {
+    <div class="p-4 mb-5 text-sm rounded-lg text-warning-600 bg-warning-50 dark:bg-warning-500/10 dark:text-orange-400">
+      {{ notice }}
+    </div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
       <div class="space-y-5">
         <!-- Email -->

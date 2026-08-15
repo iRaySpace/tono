@@ -1,0 +1,65 @@
+<div class="w-full max-w-md mx-auto">
+  <div>
+    <div class="mb-5 sm:mb-8">
+      <h1 class="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
+        Set up your school
+      </h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        One last step. You'll be the administrator — everything else can be
+        changed later in settings.
+      </p>
+    </div>
+
+    @if (errorMessage; as message) {
+    <div class="p-4 mb-5 text-sm rounded-lg text-error-600 bg-error-50 dark:bg-error-500/10 dark:text-error-400">
+      <p>{{ message }}</p>
+      @if (needsVerification) {
+      <a routerLink="/verify-email" class="inline-block mt-2 font-medium underline">
+        Confirm your email address
+      </a>
+      }
+    </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="space-y-5">
+        <!-- School name -->
+        <div>
+          <app-label for="name">
+            School name <span class="text-error-500">*</span>
+          </app-label>
+          <app-input-field type="text" id="name" name="name" autocomplete="organization"
+            placeholder="e.g. Harmony Music Academy" formControlName="name" (valueChange)="clearServerError('name')"
+            [error]="showError('name')" [hint]="errorFor('name')" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <!-- First name -->
+          <div>
+            <app-label for="first_name">Your first name</app-label>
+            <app-input-field type="text" id="first_name" name="first_name" autocomplete="given-name"
+              placeholder="Optional" formControlName="first_name" (valueChange)="clearServerError('first_name')"
+              [error]="showError('first_name')" [hint]="errorFor('first_name')" />
+          </div>
+          <!-- Last name -->
+          <div>
+            <app-label for="last_name">Your last name</app-label>
+            <app-input-field type="text" id="last_name" name="last_name" autocomplete="family-name"
+              placeholder="Optional" formControlName="last_name" (valueChange)="clearServerError('last_name')"
+              [error]="showError('last_name')" [hint]="errorFor('last_name')" />
+          </div>
+        </div>
+
+        <!-- Button -->
+        <div>
+          <button type="submit" [disabled]="submitting"
+            class="flex items-center justify-center w-full px-4 py-3 text-sm font-medium text-white transition rounded-lg bg-brand-500 shadow-theme-xs hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300">
+            @if (submitting) { Creating your school… }
+            @else if (retryable) { Try again }
+            @else { Create school }
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

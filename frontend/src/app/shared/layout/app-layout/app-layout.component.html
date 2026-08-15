@@ -14,6 +14,15 @@
     <!-- app header start -->
     <app-header/>
     <!-- app header end -->
+    @if (isSuspended()) {
+    <div class="px-4 pt-4 mx-auto max-w-(--breakpoint-2xl) md:px-6 md:pt-6">
+      <div class="p-4 text-sm rounded-lg text-warning-600 bg-warning-50 dark:bg-warning-500/10 dark:text-orange-400">
+        <span class="font-medium">This school's account is suspended.</span>
+        Your records are all still here and nothing has been deleted — contact
+        us to restore full access.
+      </div>
+    </div>
+    }
     <div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
       <router-outlet></router-outlet>
     </div>

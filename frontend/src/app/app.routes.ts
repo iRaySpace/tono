@@ -1,4 +1,7 @@
 import { Routes } from '@angular/router';
+import { appGuard } from './core/guards/app.guard';
+import { authGuard } from './core/guards/auth.guard';
+import { guestGuard } from './core/guards/guest.guard';
 import { EcommerceComponent } from './pages/dashboard/ecommerce/ecommerce.component';
 import { ProfileComponent } from './pages/profile/profile.component';
 import { FormElementsComponent } from './pages/forms/form-elements/form-elements.component';
@@ -21,6 +24,11 @@ export const routes: Routes = [
   {
     path:'',
     component:AppLayoutComponent,
+    // One line, every child. `authGuard` needs a session; `appGuard` needs a
+    // provisioned one, and forwards anyone mid-flow to the screen that finishes
+    // it. The TailAdmin demo pages inside keep their titles and their
+    // eagerness — converting them is a separate pass.
+    canActivate:[authGuard, appGuard],
     children:[
       {
         path: '',
@@ -105,13 +113,30 @@ export const routes: Routes = [
   // auth pages
   {
     path: 'signin',
+    canActivate: [guestGuard],
     loadChildren: () =>
       import('./features/sign-in/sign-in.routes').then((m) => m.SIGN_IN_ROUTES),
   },
   {
     path: 'signup',
+    canActivate: [guestGuard],
     loadChildren: () =>
       import('./features/sign-up/sign-up.routes').then((m) => m.SIGN_UP_ROUTES),
+  },
+  // onboarding: the middle between "account created" and "inside the app"
+  {
+    path: 'verify-email',
+    loadChildren: () =>
+      import('./features/onboarding/onboarding.routes').then(
+        (m) => m.VERIFY_EMAIL_ROUTES,
+      ),
+  },
+  {
+    path: 'onboarding',
+    loadChildren: () =>
+      import('./features/onboarding/onboarding.routes').then(
+        (m) => m.ONBOARDING_ROUTES,
+      ),
   },
   // error pages
   {
