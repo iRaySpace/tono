@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+src/db/database.types.ts
+
+# Design docs — yours, not the formatter's.
+.knowledge/

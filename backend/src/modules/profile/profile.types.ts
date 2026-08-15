@@ -1,0 +1,31 @@
+import type { ProfileRole, ProfileStatus } from '../../db/database.types.js';
+
+/**
+ * A staff account as the rest of the app sees it. Front desk and teachers are
+ * both `staff`; there is no separate teachers table.
+ */
+export type Profile = {
+  id: string;
+  organization_id: string | null;
+  first_name: string | null;
+  middle_name: string | null;
+  last_name: string | null;
+  phone_no: string | null;
+  /** Contact address. Starts equal to the login address but is ours to change. */
+  email: string | null;
+  role: ProfileRole;
+  status: ProfileStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A profile with its branch assignments resolved. Admins have none by design. */
+export type ProfileWithBranches = Profile & {
+  branch_ids: string[];
+};
+
+export type ProfileListFilters = {
+  branchId?: string | null;
+  role?: ProfileRole | null;
+  status?: ProfileStatus | null;
+};

@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  check:
+    name: lint + typecheck + tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run typecheck
+
+      - run: npm run format:check
+
+      - run: npm test
+
+  isolation:
+    name: tenant isolation
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - run: npm ci
+
+      # Applies every migration and seed.sql against a real Postgres. These
+      # tests exist because the guarantees they cover are database guarantees:
+      # with no RLS, the composite-FK design is the only isolation that doesn't
+      # depend on application code being correct, and a mock would happily
+      # return whatever it was told to.
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Run the isolation suite
+        run: |
+          export SUPABASE_URL="$(supabase status -o json | jq -r '.API_URL')"
+          export SUPABASE_SERVICE_ROLE_KEY="$(supabase status -o json | jq -r '.SERVICE_ROLE_KEY')"
+          npm run test:isolation
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop

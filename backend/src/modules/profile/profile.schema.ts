@@ -1,0 +1,77 @@
+import { z } from 'zod';
+import {
+  AT_LEAST_ONE_KEY_MESSAGE,
+  atLeastOneKey,
+  email,
+  optionalText,
+  phoneNo,
+  text,
+} from '../../common/schema.js';
+
+export const profileRole = z.enum(['admin', 'staff']);
+export const profileStatus = z.enum(['active', 'inactive']);
+
+/**
+ * Staff invites. `organization_id` is deliberately absent — it comes from
+ * `req.auth`, so an admin can only ever invite into their own school.
+ *
+ * The "staff need at least one branch" rule is checked in the service and again
+ * in the RPC. It's the invariant a join table can't express as a constraint, so
+ * it gets enforced wherever it can be rather than trusted to one layer.
+ */
+export const inviteProfileSchema = z
+  .object({
+    email,
+    first_name: text(80),
+    last_name: text(80),
+    middle_name: optionalText(80),
+    phone_no: phoneNo.nullish(),
+    role: profileRole,
+    branch_ids: z.array(z.string().uuid()).max(50).default([]),
+  })
+  .strict()
+  .refine((input) => input.role !== 'staff' || input.branch_ids.length > 0, {
+    message: 'A staff member must be assigned at least one branch',
+    path: ['branch_ids'],
+  });
+
+export type InviteProfileInput = z.infer<typeof inviteProfileSchema>;
+
+export const updateProfileSchema = z
+  .object({
+    first_name: text(80),
+    middle_name: optionalText(80),
+    last_name: text(80),
+    phone_no: phoneNo.nullish(),
+    email,
+    role: profileRole,
+    status: profileStatus,
+  })
+  .partial()
+  .strict()
+  .refine(atLeastOneKey, { message: AT_LEAST_ONE_KEY_MESSAGE });
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+/**
+ * `PUT`, not `PATCH`: replacing the whole set *is* the operation. A checkbox
+ * list submits the complete selection, and diffing it server-side is simpler
+ * and less racy than having the client emit add/remove calls.
+ */
+export const replaceBranchesSchema = z
+  .object({
+    branch_ids: z.array(z.string().uuid()).max(50),
+  })
+  .strict();
+
+export type ReplaceBranchesInput = z.infer<typeof replaceBranchesSchema>;
+
+export const profileQuerySchema = z
+  .object({
+    branch_id: z.string().uuid().optional(),
+    role: z.enum(['platform_admin', 'admin', 'staff']).optional(),
+    status: profileStatus.optional(),
+  })
+  .strict();
+
+export type ProfileQuery = z.infer<typeof profileQuerySchema>;
