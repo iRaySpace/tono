@@ -1,5 +1,6 @@
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors.js';
 import { normalizePhone } from '../../common/phone.js';
+import { ROLES } from '../../common/roles.js';
 import type { TenantContext } from '../../common/tenant.js';
 import type { AuthContext } from '../../auth/auth.types.js';
 import { invalidateProfile } from '../../auth/profile-cache.js';
@@ -33,7 +34,7 @@ export async function getMe(auth: AuthContext): Promise<{
   }
 
   const branchIds =
-    profile.role === 'staff' ? await repository.findBranchIdsForProfile(auth.userId) : [];
+    profile.role === ROLES.STAFF ? await repository.findBranchIdsForProfile(auth.userId) : [];
 
   const organization = profile.organization_id
     ? await findOrganizationById(profile.organization_id)
@@ -98,7 +99,7 @@ export async function inviteProfile(
     await assertBranchesExist(ctx, branchIds);
   }
 
-  if (input.role === 'staff' && branchIds.length === 0) {
+  if (input.role === ROLES.STAFF && branchIds.length === 0) {
     throw new ForbiddenError('A staff member must be assigned at least one branch');
   }
 
@@ -150,7 +151,7 @@ export async function updateProfile(
   // Demoting the last admin would leave the school with nobody who can invite,
   // manage branches, or change settings — a state only support could undo.
   if (
-    (input.role !== undefined && input.role !== 'admin') ||
+    (input.role !== undefined && input.role !== ROLES.ADMIN) ||
     input.status === 'inactive'
   ) {
     await assertNotLastAdmin(ctx, existing);
@@ -197,7 +198,7 @@ export async function replaceBranches(
     await assertBranchesExist(ctx, branchIds);
   }
 
-  if (profile.role === 'staff' && branchIds.length === 0) {
+  if (profile.role === ROLES.STAFF && branchIds.length === 0) {
     throw new ForbiddenError('A staff member must be assigned at least one branch');
   }
 
@@ -236,9 +237,12 @@ async function assertNotLastAdmin(
   ctx: TenantContext,
   profile: ProfileWithBranches,
 ): Promise<void> {
-  if (profile.role !== 'admin' || profile.status !== 'active') return;
+  if (profile.role !== ROLES.ADMIN || profile.status !== 'active') return;
 
-  const admins = await repository.listProfiles(ctx, { role: 'admin', status: 'active' });
+  const admins = await repository.listProfiles(ctx, {
+    role: ROLES.ADMIN,
+    status: 'active',
+  });
 
   if (admins.length <= 1) {
     throw new ConflictError(

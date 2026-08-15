@@ -2,7 +2,7 @@ import { db } from '../../db/supabase.js';
 import { requireRow, type Tx, withTransaction } from '../../db/pool.js';
 import { translateDbError } from '../../db/errors.js';
 import { AppError, NotFoundError, ValidationError } from '../../common/errors.js';
-import type { ProfileRole } from '../../db/database.types.js';
+import { ROLES, type TenantRole } from '../../common/roles.js';
 import type { AuthContext } from '../../auth/auth.types.js';
 import type { TenantContext } from '../../common/tenant.js';
 import type {
@@ -38,7 +38,7 @@ export async function findAuthContext(userId: string): Promise<AuthContext | nul
 
   // Admins aren't branch-scoped and platform admins have no organization, so
   // neither needs the second query.
-  const branchIds = data.role === 'staff' ? await findBranchIdsForProfile(userId) : [];
+  const branchIds = data.role === ROLES.STAFF ? await findBranchIdsForProfile(userId) : [];
 
   return {
     userId: data.id,
@@ -244,7 +244,7 @@ export type ProvisionStaffInput = {
   userId: string;
   organizationId: string;
   email: string;
-  role: Exclude<ProfileRole, 'platform_admin'>;
+  role: TenantRole;
   firstName?: string | null;
   middleName?: string | null;
   lastName?: string | null;
@@ -263,11 +263,11 @@ export type ProvisionStaffInput = {
 export async function provisionStaffProfile(
   input: ProvisionStaffInput,
 ): Promise<Profile> {
-  if (input.role !== 'admin' && input.role !== 'staff') {
+  if (input.role !== ROLES.ADMIN && input.role !== ROLES.STAFF) {
     throw new ValidationError(`Cannot invite role ${input.role}`);
   }
 
-  if (input.role === 'staff' && input.branchIds.length === 0) {
+  if (input.role === ROLES.STAFF && input.branchIds.length === 0) {
     throw new ValidationError('A staff member must be assigned at least one branch');
   }
 
@@ -385,7 +385,7 @@ export async function replaceProfileBranches(
         throw new NotFoundError('Profile not found');
       }
 
-      if (profile.role === 'staff' && branchIds.length === 0) {
+      if (profile.role === ROLES.STAFF && branchIds.length === 0) {
         throw new ValidationError('A staff member must be assigned at least one branch');
       }
 

@@ -1,4 +1,5 @@
-import type { ProfileRole, ProfileStatus } from '../../db/database.types.js';
+import type { ProfileStatus } from '../../db/database.types.js';
+import type { Role } from '../../common/roles.js';
 
 /**
  * A staff account as the rest of the app sees it. Front desk and teachers are
@@ -13,7 +14,7 @@ export type Profile = {
   phone_no: string | null;
   /** Contact address. Starts equal to the login address but is ours to change. */
   email: string | null;
-  role: ProfileRole;
+  role: Role;
   status: ProfileStatus;
   created_at: string;
   updated_at: string;
@@ -26,6 +27,6 @@ export type ProfileWithBranches = Profile & {
 
 export type ProfileListFilters = {
   branchId?: string | null;
-  role?: ProfileRole | null;
+  role?: Role | null;
   status?: ProfileStatus | null;
 };

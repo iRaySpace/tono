@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { AuthContext, Role } from '../../src/auth/auth.types.js';
+import type { AuthContext } from '../../src/auth/auth.types.js';
+import { ROLES, type Role } from '../../src/common/roles.js';
 import type { SupabaseJwtPayload } from '../../src/auth/jwt.js';
 
 /**
@@ -93,7 +94,7 @@ function base(overrides: Overrides): TestIdentity {
   return {
     userId: randomUUID(),
     email: 'someone@example.com',
-    role: 'staff',
+    role: ROLES.STAFF,
     organizationId: null,
     branchIds: [],
     profileStatus: 'active',
@@ -108,7 +109,7 @@ function base(overrides: Overrides): TestIdentity {
 export function asPlatformAdmin(overrides: Overrides = {}): Record<string, string> {
   return register(
     base({
-      role: 'platform_admin',
+      role: ROLES.PLATFORM_ADMIN,
       organizationId: null,
       organizationStatus: null,
       ...overrides,
@@ -121,7 +122,7 @@ export function asAdmin(
   organizationId: string,
   overrides: Overrides = {},
 ): Record<string, string> {
-  return register(base({ role: 'admin', organizationId, branchIds: [], ...overrides }));
+  return register(base({ role: ROLES.ADMIN, organizationId, branchIds: [], ...overrides }));
 }
 
 /** Front desk or teacher: exactly the branches they're assigned to. */
@@ -130,7 +131,7 @@ export function asStaff(
   branchIds: string[],
   overrides: Overrides = {},
 ): Record<string, string> {
-  return register(base({ role: 'staff', organizationId, branchIds, ...overrides }));
+  return register(base({ role: ROLES.STAFF, organizationId, branchIds, ...overrides }));
 }
 
 /** A confirmed Supabase account with no profile — the only state signup accepts. */

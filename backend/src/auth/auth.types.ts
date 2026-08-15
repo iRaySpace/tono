@@ -1,10 +1,7 @@
-import type {
-  ProfileRole,
-  ProfileStatus,
-  OrganizationStatus,
-} from '../db/database.types.js';
+import type { ProfileStatus, OrganizationStatus } from '../db/database.types.js';
 
-export type Role = ProfileRole;
+export type { Role } from '../common/roles.js';
+import type { Role } from '../common/roles.js';
 
 /**
  * What `requireAuth` attaches to the request. Identity comes from the verified

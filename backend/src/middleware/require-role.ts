@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
-import type { Role } from '../auth/auth.types.js';
 import { ForbiddenError, InternalError } from '../common/errors.js';
+import { ROLES, type Role } from '../common/roles.js';
 
 /**
  * The role gate. 403, never 404 — a role check only ever runs on resources
@@ -28,5 +28,5 @@ export function requireRole(...roles: Role[]): RequestHandler {
 }
 
 /** Shorthands for the two gates that appear most often. */
-export const requireAdmin = requireRole('admin');
-export const requirePlatformAdmin = requireRole('platform_admin');
+export const requireAdmin = requireRole(ROLES.ADMIN);
+export const requirePlatformAdmin = requireRole(ROLES.PLATFORM_ADMIN);

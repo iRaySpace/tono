@@ -1,4 +1,5 @@
 import { registry, z } from './registry.js';
+import { ALL_ROLES } from '../common/roles.js';
 
 /*
  * Response schemas. These mirror the `*.types.ts` shapes by hand, because those
@@ -127,7 +128,7 @@ export const Profile = registry.register(
           'Contact address. Starts equal to the login address in `auth.users` ' +
           'but is ours to display and change.',
       }),
-    role: z.enum(['platform_admin', 'admin', 'staff']),
+    role: z.enum(ALL_ROLES),
     status: z.enum(['active', 'inactive']),
     created_at: timestamp,
     updated_at: timestamp,

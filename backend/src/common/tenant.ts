@@ -1,6 +1,7 @@
 import type { Request } from 'express';
-import type { AuthContext, Role } from '../auth/auth.types.js';
+import type { AuthContext } from '../auth/auth.types.js';
 import { ForbiddenError, InternalError, UnauthorizedError } from './errors.js';
+import { ROLES, type Role } from './roles.js';
 
 /**
  * The tenancy parameter every repository function takes first.
@@ -35,7 +36,7 @@ export function fromAuth(req: Request): TenantContext {
 }
 
 export function tenantFromAuthContext(auth: AuthContext): TenantContext {
-  if (auth.role === 'platform_admin') {
+  if (auth.role === ROLES.PLATFORM_ADMIN) {
     // Platform admins have no organization, so they have no tenant context.
     // Their routes live under /platform and take the org id explicitly.
     throw new ForbiddenError(
@@ -50,14 +51,14 @@ export function tenantFromAuthContext(auth: AuthContext): TenantContext {
   return {
     organizationId: auth.organizationId,
     // admin -> unrestricted across the org. staff -> exactly their branches.
-    branchIds: auth.role === 'admin' ? null : auth.branchIds,
+    branchIds: auth.role === ROLES.ADMIN ? null : auth.branchIds,
     role: auth.role,
     userId: auth.userId,
   };
 }
 
 export function isAdmin(ctx: TenantContext): boolean {
-  return ctx.role === 'admin';
+  return ctx.role === ROLES.ADMIN;
 }
 
 /** True when the caller only sees a subset of the org's branches. */

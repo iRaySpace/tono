@@ -3,6 +3,7 @@ import { requireRow, type Tx, withTransaction } from '../../db/pool.js';
 import { translateDbError } from '../../db/errors.js';
 import { nextAvailableSlug, slugBase } from '../../common/slug.js';
 import { ConflictError } from '../../common/errors.js';
+import { ROLES } from '../../common/roles.js';
 import { escapeLikePattern } from '../../db/filters.js';
 import type { Paginated, PageParams } from '../../common/pagination.js';
 import { toRange } from '../../common/pagination.js';
@@ -71,13 +72,14 @@ export async function provisionOrganization(
         `insert into profiles (
          id, organization_id, first_name, last_name, email, role, status
        )
-       values ($1, $2, $3, $4, $5, 'admin', 'active')`,
+       values ($1, $2, $3, $4, $5, $6, 'active')`,
         [
           input.userId,
           organization.id,
           input.firstName ?? null,
           input.lastName ?? null,
           input.email,
+          ROLES.ADMIN,
         ],
       );
 

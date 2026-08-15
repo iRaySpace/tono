@@ -7,8 +7,9 @@ import {
   phoneNo,
   text,
 } from '../../common/schema.js';
+import { ALL_ROLES, ROLES, TENANT_ROLES } from '../../common/roles.js';
 
-export const profileRole = z.enum(['admin', 'staff']);
+export const profileRole = z.enum(TENANT_ROLES);
 export const profileStatus = z.enum(['active', 'inactive']);
 
 /**
@@ -30,7 +31,7 @@ export const inviteProfileSchema = z
     branch_ids: z.array(z.string().uuid()).max(50).default([]),
   })
   .strict()
-  .refine((input) => input.role !== 'staff' || input.branch_ids.length > 0, {
+  .refine((input) => input.role !== ROLES.STAFF || input.branch_ids.length > 0, {
     message: 'A staff member must be assigned at least one branch',
     path: ['branch_ids'],
   });
@@ -69,7 +70,7 @@ export type ReplaceBranchesInput = z.infer<typeof replaceBranchesSchema>;
 export const profileQuerySchema = z
   .object({
     branch_id: z.string().uuid().optional(),
-    role: z.enum(['platform_admin', 'admin', 'staff']).optional(),
+    role: z.enum(ALL_ROLES).optional(),
     status: profileStatus.optional(),
   })
   .strict();
