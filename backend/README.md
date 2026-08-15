@@ -42,7 +42,7 @@ cp .env.example .env      # fill in SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
                           # and DATABASE_URL (`supabase status` prints DB URL)
 
 npm run dev               # tsx watch, no build step
-curl localhost:3000/health
+curl localhost:8000/health
 ```
 
 `npm run db:types` regenerates `src/db/database.types.ts` from the live schema.
@@ -71,7 +71,7 @@ select seed_attach_admin('staff@example.com', 'melody-music-school',
 
 ## API docs
 
-Swagger UI at [localhost:3000/docs](http://localhost:3000/docs), the spec itself
+Swagger UI at [localhost:8000/docs](http://localhost:8000/docs), the spec itself
 at `/docs/openapi.json` (OpenAPI 3.1). Both sit above the rate limiter, so
 reading the docs never spends a client's request budget.
 
