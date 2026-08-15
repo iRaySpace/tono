@@ -7,7 +7,10 @@ dashboard.
 This was written as a plan before the code and has been rewritten as built.
 Two things in the plan turned out to be wrong, and both are called out where
 they bite — the guard on `/verify-email` and the way the two 409s are told
-apart.
+apart. A third thing was wrong in the *code* and only showed up against a live
+backend: `settled()` read the state through `toObservable`, which is a change
+detection pass behind the signal. See "`settled()` reads the signal, not the
+stream" below — it is the bug that made a successful 201 land back on the form.
 
 Sign-up ends at "check your inbox" ([features-sign-up.md](./features-sign-up.md)),
 sign-in is live ([features-sign-in.md](./features-sign-in.md)), and the
@@ -139,7 +142,7 @@ me()             // Me | null
 state()          // 'loading' | 'anonymous' | 'unverified' | 'unprovisioned' | 'ready' | 'revoked'
 organization()   // me()?.organization ?? null
 isSuspended()    // organization()?.status === 'suspended'
-settled()        // Observable<SessionState>, first non-'loading' value
+settled()        // Observable<SessionState>, first non-'loading' value (sync read first)
 refreshMe()      // Promise<SessionState>; forces a re-resolve
 ```
 
@@ -171,6 +174,54 @@ Two pieces of bookkeeping that aren't obvious:
 `refreshMe()` after provisioning is not optional: the backend calls
 `invalidateProfile(userId)` on its side, but this store's copy of `me()` is
 still `null` until it re-asks.
+
+#### `settled()` reads the signal, not the stream
+
+This one cost a debugging session and is the most transferable thing in this
+document: **`toObservable` is not a synchronous view of a signal.** It is
+backed by an `effect`, so it republishes on the next effect flush — which under
+`provideZoneChangeDetection` means the next change detection pass, not the next
+microtask.
+
+Provisioning finishes entirely inside one microtask chain:
+
+```
+POST /organizations 201 -> refreshMe() -> state() === 'ready'
+  -> created.emit() -> navigateByUrl('/') -> appGuard -> settled()
+```
+
+Nothing in that chain yields to change detection. The first version of
+`settled()` piped `state$` alone, so the guard subscribed while the
+`ReplaySubject` still held the **pre-`refreshMe()`** value, `take(1)` locked it
+in, and `destinationFor('unprovisioned')` sent the brand-new admin straight back
+to `/onboarding` — where `onboardingGuard` read the same stale value and let
+them in. A 201 in the network tab, a `ready` session in the store, and the form
+still on screen with no error anywhere. The two guards agreed perfectly; they
+were just both reading yesterday's value.
+
+`settled()` now reads `_state()` synchronously inside a `defer` and only falls
+back to the stream while the state is genuinely `loading`:
+
+```ts
+settled(): Observable<SessionState> {
+  return defer(() => {
+    const current = this._state();
+    if (current !== 'loading') return of(current);
+    return this.state$.pipe(filter((s) => s !== 'loading'), take(1));
+  });
+}
+```
+
+`defer` rather than a plain `of(...)` so the read happens per subscription — a
+guard that built its observable early would otherwise re-freeze the same
+staleness one level up.
+
+The rule this leaves behind: **anything that routes off session state reads the
+signal; `state$` exists only to wait out `loading`.** The same race was latent
+on the sign-in path (`sign-in.page.ts` routes on `refreshMe()`'s result and then
+`appGuard` re-reads on arrival) and is fixed by the same change — it was
+invisible there only because sign-in's state transition usually crosses a
+change-detection boundary first.
 
 ## The screens
 
@@ -332,6 +383,11 @@ part of the call* and only then emits. Navigating first races the guard — the
 dashboard's `appGuard` would see `me() === null` and bounce back to
 `/onboarding`.
 
+Ordering the refresh correctly is necessary and was not sufficient: the guard
+also has to *read* the refreshed value, which is the `settled()` fix above. If
+this screen ever appears to swallow a successful 201 again, check what the guard
+observed before suspecting the POST.
+
 ## Guarding the rest of the app
 
 `app.routes.ts` was entirely open — the dashboard rendered for anyone.
@@ -374,9 +430,12 @@ already done before this pass started:
    feature.
 
 `ng build` passes and both screens render — the centering bug above was found
-by looking at `/onboarding`, not by reading it. What is **not** yet exercised is
-anything behind a running backend: `ready`, both 409 branches, the 400 mapping
-and the suspension banner are verified by construction only.
+by looking at `/onboarding`, not by reading it.
+
+The happy path has since been exercised against a running backend, which is what
+surfaced the `settled()` staleness: `POST /organizations` answered 201 and the
+app stayed on the form. Still verified by construction only: both 409 branches,
+the 400 mapping, `revoked`, and the suspension banner.
 
 ## Open questions
 

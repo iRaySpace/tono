@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Session } from '@supabase/supabase-js';
-import { Observable, filter, firstValueFrom, take, throwError, timer } from 'rxjs';
+import { Observable, defer, filter, firstValueFrom, of, take, throwError, timer } from 'rxjs';
 import { retry } from 'rxjs/operators';
 import { ApiError } from '../http/api.types';
 import { Me } from '../me/me.types';
@@ -83,12 +83,27 @@ export class SessionStore {
    * treat `loading` as `anonymous`: on a hard refresh of a deep link, Supabase
    * has not read storage yet, and the impatient reading bounces a signed-in
    * person to `/signin`.
+   *
+   * The signal is read *synchronously* first, and that is the whole point.
+   * `state$` is `toObservable`, which republishes on the next effect flush —
+   * i.e. on the next change-detection pass. Provisioning finishes inside a
+   * microtask chain (`refreshMe()` -> emit -> `navigateByUrl('/')` -> guard)
+   * that runs before that flush, so a guard reading only the stream would see
+   * the pre-`refreshMe()` value, bounce a `ready` person back to
+   * `/onboarding`, and leave `state()` and the routing disagreeing with no
+   * error anywhere. `defer` keeps the read per-subscription rather than at
+   * call time.
    */
   settled(): Observable<SessionState> {
-    return this.state$.pipe(
-      filter((state): state is Exclude<SessionState, 'loading'> => state !== 'loading'),
-      take(1),
-    );
+    return defer(() => {
+      const current = this._state();
+      if (current !== 'loading') return of(current);
+
+      return this.state$.pipe(
+        filter((state): state is Exclude<SessionState, 'loading'> => state !== 'loading'),
+        take(1),
+      );
+    });
   }
 
   /**
