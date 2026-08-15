@@ -1,0 +1,32 @@
+<div class="relative p-6 bg-white z-1 dark:bg-gray-900 sm:p-0">
+  <div
+    class="relative flex flex-col justify-center w-full h-screen lg:flex-row dark:bg-gray-900 sm:p-0"
+  >
+    <ng-content></ng-content>
+    <div
+      class="items-center hidden w-full h-full lg:w-1/2 bg-brand-950 dark:bg-white/5 lg:grid relative"
+    >
+      <div class="flex items-center justify-center z-1">
+        <!-- ===== Common Grid Shape Start ===== -->
+        <app-grid-shape />
+        <div class="flex flex-col items-center max-w-sm text-center">
+          <a routerLink="/" class="block mb-5">
+            <span class="text-5xl font-semibold tracking-[0.25em] text-white uppercase">
+              Tono
+            </span>
+          </a>
+          <p class="mb-3 text-lg font-medium text-white/90">
+            A Music School Management System
+          </p>
+          <p class="text-gray-400 dark:text-white/60">
+            From enrollment to your student's recital — one system for the
+            whole school.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="fixed z-50 hidden bottom-6 right-6 sm:block">
+      <app-theme-toggle-two />
+    </div>
+  </div>
+</div>
