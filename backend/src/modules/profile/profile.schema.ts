@@ -16,7 +16,7 @@ export const profileStatus = z.enum(['active', 'inactive']);
  * `req.auth`, so an admin can only ever invite into their own school.
  *
  * The "staff need at least one branch" rule is checked in the service and again
- * in the RPC. It's the invariant a join table can't express as a constraint, so
+ * in the repository. It's the invariant a join table can't express as a constraint, so
  * it gets enforced wherever it can be rather than trusted to one layer.
  */
 export const inviteProfileSchema = z

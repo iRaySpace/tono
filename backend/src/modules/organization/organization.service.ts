@@ -43,7 +43,7 @@ export async function provisionOrganization(
 
   // One organization per user. The primary key on profiles.id enforces this
   // regardless — checking first only buys a clearer message than a constraint
-  // violation, and the RPC still wins any race.
+  // violation, and the transaction below still wins any race.
   const existing = await findAnyProfileById(user.userId);
   if (existing) {
     throw new ConflictError('This account already belongs to an organization');

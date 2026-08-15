@@ -81,7 +81,7 @@ export async function getProfile(
  * Invite a staff member or a second admin.
  *
  * Supabase sends the email and owns the credential; we create the profile row
- * and the branch assignments together in one RPC. A staff account that exists
+ * and the branch assignments together in one transaction. A staff account that exists
  * but is assigned nowhere sees nothing and looks broken to whoever just
  * accepted the invite, so partial success isn't an acceptable outcome.
  */

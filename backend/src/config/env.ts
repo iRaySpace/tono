@@ -15,6 +15,22 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 
   /**
+   * Direct Postgres connection, used for the writes that span more than one
+   * statement. PostgREST has no transaction, so those cannot go through the
+   * Supabase client -- see `src/db/pool.ts`. Everything single-statement still
+   * goes through PostgREST.
+   */
+  DATABASE_URL: z.string().url(),
+
+  /**
+   * Pool ceiling per process. Supabase's session pooler has its own, much
+   * lower, limit -- overshooting it turns into connection errors under load
+   * rather than queueing, so this stays small.
+   */
+  DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+  DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+
+  /**
    * Only set when the Supabase project still signs tokens with the legacy
    * shared HS256 secret. When absent we verify against the project's JWKS,
    * which is the intended setup — see §10 of the plan.

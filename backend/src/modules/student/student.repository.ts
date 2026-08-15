@@ -1,4 +1,5 @@
 import { db } from '../../db/supabase.js';
+import { requireRow, withTransaction } from '../../db/pool.js';
 import { translateDbError } from '../../db/errors.js';
 import { applyScope, dedupeById } from '../../common/scope.js';
 import { isBranchScoped, type TenantContext } from '../../common/tenant.js';
@@ -397,11 +398,16 @@ export async function findGuardianLink(
   return (data as GuardianLink | null) ?? null;
 }
 
+const GUARDIAN_LINK_COLUMNS =
+  'organization_id, student_id, guardian_id, relationship, is_primary, created_at, updated_at';
+
 /**
- * Insert-or-update through an RPC, because promoting a new primary means
- * demoting the old one first — `student_guardians_one_primary` is a partial
- * unique index, so doing it in two statements leaves a window where the insert
- * fails. See §4 and the `link_student_guardian` function.
+ * Insert-or-update, in one transaction, because promoting a new primary means
+ * demoting the old one first.
+ *
+ * `student_guardians_one_primary` is a partial unique index, so doing this in
+ * two round-trips leaves a window where the student has two primaries and the
+ * second statement fails. See §4.
  */
 export async function linkGuardian(
   ctx: TenantContext,
@@ -410,22 +416,39 @@ export async function linkGuardian(
   relationship: GuardianRelationship,
   isPrimary: boolean,
 ): Promise<GuardianLink> {
-  const { data, error } = await db.rpc('link_student_guardian', {
-    p_organization_id: ctx.organizationId,
-    p_student_id: studentId,
-    p_guardian_id: guardianId,
-    p_relationship: relationship,
-    p_is_primary: isPrimary,
-  });
+  return withTransaction(
+    async (tx) => {
+      if (isPrimary) {
+        await tx.query(
+          `update student_guardians
+           set is_primary = false
+           where student_id = $1
+             and organization_id = $2
+             and is_primary
+             and guardian_id <> $3`,
+          [studentId, ctx.organizationId, guardianId],
+        );
+      }
 
-  if (error) {
-    throw translateDbError(error, {
+      const { rows } = await tx.query<GuardianLink>(
+        `insert into student_guardians (
+           organization_id, student_id, guardian_id, relationship, is_primary
+         )
+         values ($1, $2, $3, $4, $5)
+         on conflict (student_id, guardian_id) do update
+           set relationship = excluded.relationship,
+               is_primary   = excluded.is_primary
+         returning ${GUARDIAN_LINK_COLUMNS}`,
+        [ctx.organizationId, studentId, guardianId, relationship, isPrimary],
+      );
+
+      return requireRow(rows, 'guardian link upsert');
+    },
+    {
       conflict: 'This guardian is already linked to this student',
       reference: 'That guardian does not exist in this organization',
-    });
-  }
-
-  return data as unknown as GuardianLink;
+    },
+  );
 }
 
 export async function unlinkGuardian(

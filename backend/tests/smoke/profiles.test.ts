@@ -94,7 +94,7 @@ describe('POST /api/v1/profiles/invite', () => {
 
   it('rejects a staff invite with no branches', async () => {
     // The invariant a join table cannot express as a constraint, so it is
-    // enforced in Zod, in the service, and again in the RPC.
+    // enforced in Zod, in the service, and again in the repository transaction.
     const response = await request(app)
       .post('/api/v1/profiles/invite')
       .set(asAdmin(ORG))

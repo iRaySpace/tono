@@ -28,20 +28,28 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/db/supabase', '**/db/supabase.js'],
+              group: [
+                '**/db/supabase',
+                '**/db/supabase.js',
+                '**/db/pool',
+                '**/db/pool.js',
+              ],
               message:
-                'Only repositories may import the Supabase client. Go through a service.',
+                'Only repositories may import a database client. Go through a service.',
             },
           ],
         },
       ],
     },
   },
-  // Repositories are the one layer allowed to touch the Supabase client.
+  // Repositories are the one layer allowed to touch a database client. The
+  // exception is server.ts, which owns the process lifecycle and so has to
+  // close the pool on shutdown.
   {
     files: [
       'src/db/**/*.ts',
       'src/**/*.repository.ts',
+      'src/server.ts',
       'src/health/**/*.ts',
       'tests/**/*.ts',
     ],

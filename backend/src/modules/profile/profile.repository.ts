@@ -1,6 +1,7 @@
 import { db } from '../../db/supabase.js';
+import { requireRow, type Tx, withTransaction } from '../../db/pool.js';
 import { translateDbError } from '../../db/errors.js';
-import { AppError } from '../../common/errors.js';
+import { AppError, NotFoundError, ValidationError } from '../../common/errors.js';
 import type { ProfileRole } from '../../db/database.types.js';
 import type { AuthContext } from '../../auth/auth.types.js';
 import type { TenantContext } from '../../common/tenant.js';
@@ -251,30 +252,81 @@ export type ProvisionStaffInput = {
   branchIds: string[];
 };
 
-/** Profile row and branch assignments in one transaction — see §10. */
+/**
+ * Profile row and branch assignments in one transaction — see §10.
+ *
+ * A staff account that exists but is assigned nowhere matches zero students and
+ * looks broken to whoever just accepted the invite email, so both inserts land
+ * or neither does. The service checks the same rules before getting here; this
+ * is the layer that cannot be skipped by a future caller.
+ */
 export async function provisionStaffProfile(
   input: ProvisionStaffInput,
 ): Promise<Profile> {
-  const { data, error } = await db.rpc('provision_staff_profile', {
-    p_user_id: input.userId,
-    p_organization_id: input.organizationId,
-    p_email: input.email,
-    p_role: input.role,
-    p_first_name: input.firstName ?? null,
-    p_middle_name: input.middleName ?? null,
-    p_last_name: input.lastName ?? null,
-    p_phone_no: input.phoneNo ?? null,
-    p_branch_ids: input.branchIds,
-  });
-
-  if (error) {
-    throw translateDbError(error, {
-      conflict: 'This user already has a profile',
-      reference: 'One or more branches do not exist in this organization',
-    });
+  if (input.role !== 'admin' && input.role !== 'staff') {
+    throw new ValidationError(`Cannot invite role ${input.role}`);
   }
 
-  return data as unknown as Profile;
+  if (input.role === 'staff' && input.branchIds.length === 0) {
+    throw new ValidationError('A staff member must be assigned at least one branch');
+  }
+
+  return withTransaction(
+    async (tx) => {
+      const { rows } = await tx.query<Profile>(
+        `insert into profiles (
+           id, organization_id, first_name, middle_name, last_name,
+           phone_no, email, role, status
+         )
+         values ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
+         returning ${PROFILE_COLUMNS}`,
+        [
+          input.userId,
+          input.organizationId,
+          input.firstName ?? null,
+          input.middleName ?? null,
+          input.lastName ?? null,
+          input.phoneNo ?? null,
+          input.email,
+          input.role,
+        ],
+      );
+
+      await insertProfileBranches(
+        tx,
+        input.organizationId,
+        input.userId,
+        input.branchIds,
+      );
+
+      return requireRow(rows, 'profile insert');
+    },
+    {
+      conflict: 'This user already has a profile',
+      reference: 'One or more branches do not exist in this organization',
+    },
+  );
+}
+
+/**
+ * The composite FK on (branch_id, organization_id) rejects any branch from
+ * another organization, whatever the service layer believed — which is why the
+ * organization id is written rather than looked up from the branch.
+ */
+async function insertProfileBranches(
+  tx: Tx,
+  organizationId: string,
+  profileId: string,
+  branchIds: string[],
+): Promise<void> {
+  if (branchIds.length === 0) return;
+
+  await tx.query(
+    `insert into profile_branches (organization_id, profile_id, branch_id)
+     select $1, $2, unnest($3::uuid[])
+     on conflict do nothing`,
+    [organizationId, profileId, branchIds],
+  );
 }
 
 export type ProfilePatch = Partial<
@@ -304,23 +356,48 @@ export async function updateProfile(
   return (data as Profile | null) ?? null;
 }
 
+/**
+ * Replaces a profile's branch set wholesale — the operation behind
+ * `PUT /profiles/:id/branches`. A checkbox list submits the complete selection,
+ * so the delete and the re-insert have to be one transaction: between them the
+ * profile is assigned nowhere, and a failure in the middle would leave it that
+ * way.
+ */
 export async function replaceProfileBranches(
   ctx: TenantContext,
   profileId: string,
   branchIds: string[],
 ): Promise<void> {
-  const { error } = await db.rpc('replace_profile_branches', {
-    p_organization_id: ctx.organizationId,
-    p_profile_id: profileId,
-    p_branch_ids: branchIds,
-  });
+  await withTransaction(
+    async (tx) => {
+      // Locking the profile row keeps two concurrent replacements from
+      // interleaving their delete and insert halves.
+      const { rows } = await tx.query<{ role: string }>(
+        `select role from profiles
+         where id = $1 and organization_id = $2
+         for update`,
+        [profileId, ctx.organizationId],
+      );
 
-  if (error) {
-    throw translateDbError(error, {
-      notFound: 'Profile not found',
-      reference: 'One or more branches do not exist in this organization',
-    });
-  }
+      const profile = rows[0];
+
+      if (!profile) {
+        throw new NotFoundError('Profile not found');
+      }
+
+      if (profile.role === 'staff' && branchIds.length === 0) {
+        throw new ValidationError('A staff member must be assigned at least one branch');
+      }
+
+      await tx.query(
+        'delete from profile_branches where profile_id = $1 and organization_id = $2',
+        [profileId, ctx.organizationId],
+      );
+
+      await insertProfileBranches(tx, ctx.organizationId, profileId, branchIds);
+    },
+    { reference: 'One or more branches do not exist in this organization' },
+  );
 }
 
 /** How many staff are still assigned to a branch — blocks branch deletion. */

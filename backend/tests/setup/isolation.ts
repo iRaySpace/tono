@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { afterAll, vi } from 'vitest';
 import { decodeTestToken } from '../helpers/auth.js';
 
 /**
@@ -21,4 +21,11 @@ vi.mock('../../src/auth/jwt.js', async (importOriginal) => {
     ...actual,
     verifyAccessToken: vi.fn(async (token: string) => decodeTestToken(token)),
   };
+});
+
+// The transactional writes hold real connections. Without this the pool keeps
+// the worker alive after the last assertion and vitest hangs on exit.
+afterAll(async () => {
+  const { closePool } = await import('../../src/db/pool.js');
+  await closePool();
 });

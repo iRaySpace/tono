@@ -1,4 +1,5 @@
 import { createApp } from './app.js';
+import { closePool } from './db/pool.js';
 import { env } from './config/env.js';
 import { logger } from './common/logger.js';
 
@@ -12,11 +13,18 @@ const server = app.listen(env.PORT, () => {
 function shutdown(signal: string): void {
   logger.info({ signal }, 'shutting down');
 
-  server.close((error) => {
+  server.close(async (error) => {
     if (error) {
       logger.error({ err: error }, 'error during shutdown');
       process.exit(1);
     }
+
+    // Only after the last request finished: closing the pool first would fail
+    // whatever transaction is still open.
+    await closePool().catch((poolError: unknown) => {
+      logger.error({ err: poolError }, 'error closing the postgres pool');
+    });
+
     process.exit(0);
   });
 

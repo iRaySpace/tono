@@ -15,15 +15,15 @@ The Spring Boot mental model, one-to-one:
 | ------------------- | ------------------------------------------------------------------- |
 | `@RestController`   | `*.controller.ts` — the module's router, then one handler per route |
 | `@Service`          | `*.service.ts` — business rules; knows nothing about `req`/`res`    |
-| `@Repository`       | `*.repository.ts` — the only place that touches the Supabase client |
+| `@Repository`       | `*.repository.ts` — the only place that touches a database client   |
 | `@Valid` + DTO      | `*.schema.ts` — Zod schemas and the types inferred from them        |
 | `@ControllerAdvice` | `middleware/error-handler.ts`                                       |
 
 Two rules that keep it honest, both enforced rather than documented:
 
-- **Controllers never import the Supabase client.** ESLint's
+- **Controllers never import a database client.** ESLint's
   `no-restricted-imports` fails the build if one does; only `*.repository.ts`
-  is exempt.
+  is exempt (plus `server.ts`, which closes the pool on shutdown).
 - **Repositories never throw HTTP errors.** They throw domain errors from
   `common/errors.ts`, and `middleware/error-handler.ts` decides the status code.
 
@@ -38,7 +38,8 @@ npm install
 supabase start            # applies supabase/migrations, then seed.sql
 supabase status           # prints the URL and keys
 
-cp .env.example .env      # fill in SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
+cp .env.example .env      # fill in SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+                          # and DATABASE_URL (`supabase status` prints DB URL)
 
 npm run dev               # tsx watch, no build step
 curl localhost:3000/health
@@ -117,6 +118,7 @@ To run the isolation suite:
 supabase start
 export SUPABASE_URL="$(supabase status -o json | jq -r '.API_URL')"
 export SUPABASE_SERVICE_ROLE_KEY="$(supabase status -o json | jq -r '.SERVICE_ROLE_KEY')"
+export DATABASE_URL="$(supabase status -o json | jq -r '.DB_URL')"
 npm run test:isolation
 ```
 
@@ -174,13 +176,49 @@ confirm that some other school has a record with that id.
 
 ## A note on `disable row level security`
 
-Migration `0003_revoke_anon_access.sql` exists because "no RLS" is not safe on
-its own. Supabase ships default privileges granting `anon` and `authenticated`
-full access to every new table in `public`, and RLS is normally what makes those
-grants harmless. Disabling RLS without touching them would leave the anon key —
+Migration `20260815120100_revoke_anon_access.sql` exists because "no RLS" is
+not safe on its own. Supabase ships default privileges granting `anon` and
+`authenticated` full access to every new table in `public`, and RLS is normally
+what makes those grants harmless. Disabling RLS without touching them would leave the anon key —
 which is public and ships in the frontend bundle — able to read and write
 everything. That migration revokes those grants and alters default privileges so
 future tables inherit the same posture. `service_role` keeps full access.
+
+## Two database clients
+
+Most repository functions go through PostgREST (`src/db/supabase.ts`): one
+statement, generated types, nothing to hand-write. But PostgREST cannot open a
+transaction — every call is its own — and some writes must not half-apply. An
+organization with no admin, or a staff account assigned to no branch, is not a
+recoverable state.
+
+Those writes hold a real transaction on a direct connection instead
+(`src/db/pool.ts`, `withTransaction`), and there are four of them:
+
+| Operation                | Why it needs one                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `provisionOrganization`  | organization + its first admin profile                                                                          |
+| `provisionStaffProfile`  | profile + its branch assignments                                                                                |
+| `replaceProfileBranches` | delete-then-insert; in between, the profile is assigned nowhere                                                 |
+| `linkGuardian`           | demote the old primary before promoting the new one — `student_guardians_one_primary` is a partial unique index |
+
+These used to be plpgsql functions called with `db.rpc()`. They are TypeScript
+now because a rule that lives in a migration is a rule you cannot step through,
+cannot unit test, and only see in a stack trace as a constraint name.
+`20260815120200_drop_rpc_functions.sql` removed them.
+
+What did **not** move is what the database is actually better at: atomicity, the
+composite foreign keys, the check constraints, and the partial unique index all
+still hold. The procedure moved; the guarantees stayed.
+
+`DATABASE_URL` is what this needs. Locally it is what `supabase status` prints
+as `DB URL`; hosted, use the direct connection or the **session** pooler string
+with `?sslmode=require` — this pool holds clients across requests, which is
+what session pooling is for.
+
+Errors from both clients land on the same table in `src/db/errors.ts` —
+`translateDbError` for PostgREST, `translatePgError` for the driver — so a
+service cannot tell which one produced a failure.
 
 ## Conventions
 
@@ -194,9 +232,8 @@ future tables inherit the same posture. `service_role` keeps full access.
   normalizes. Zod validates shape, the service validates meaning.
 - Soft delete (`deleted_at`) on students and guardians only. Profiles are
   deactivated, never deleted, because classes and attendance will reference them.
-- Multi-statement writes go through a Postgres function called with `db.rpc()` —
-  PostgREST has no transactions, and an organization with no admin (or a staff
-  account assigned nowhere) is not a recoverable half-state.
+- Multi-statement writes run as real transactions on a direct connection — see
+  the section below.
 
 ## Scripts
 

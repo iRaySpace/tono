@@ -50,7 +50,7 @@ registry.registerPath({
   summary: 'Invite a staff account',
   description:
     'Sends a Supabase invite email and creates the profile plus one ' +
-    '`profile_branches` row per assigned branch, in a single RPC — a staff ' +
+    '`profile_branches` row per assigned branch, in one transaction — a staff ' +
     'account that exists but is assigned nowhere sees nothing and looks broken ' +
     'to whoever just got the email.\n\n' +
     'The organization comes from the caller’s token, so an admin can only ever ' +

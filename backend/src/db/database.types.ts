@@ -353,56 +353,12 @@ export type Database = {
       };
     };
 
-    Functions: {
-      provision_organization: {
-        // No `p_slug`: slugs are derived server-side by `next_available_slug`,
-        // never accepted from a request.
-        Args: {
-          p_user_id: string;
-          p_email: string;
-          p_name: string;
-          p_timezone: string;
-          p_currency: string;
-          p_locale: string;
-          p_default_country: string;
-          p_first_name: string | null;
-          p_last_name: string | null;
-        };
-        Returns: Database['public']['Tables']['organizations']['Row'];
-      };
-      provision_staff_profile: {
-        Args: {
-          p_user_id: string;
-          p_organization_id: string;
-          p_email: string;
-          p_role: ProfileRole;
-          p_first_name: string | null;
-          p_middle_name: string | null;
-          p_last_name: string | null;
-          p_phone_no: string | null;
-          p_branch_ids: string[];
-        };
-        Returns: Database['public']['Tables']['profiles']['Row'];
-      };
-      replace_profile_branches: {
-        Args: {
-          p_organization_id: string;
-          p_profile_id: string;
-          p_branch_ids: string[];
-        };
-        Returns: undefined;
-      };
-      link_student_guardian: {
-        Args: {
-          p_organization_id: string;
-          p_student_id: string;
-          p_guardian_id: string;
-          p_relationship: GuardianRelationship;
-          p_is_primary: boolean;
-        };
-        Returns: Database['public']['Tables']['student_guardians']['Row'];
-      };
-    };
+    /**
+     * Empty on purpose. The multi-statement writes used to live here as RPCs;
+     * they are transactions in the repositories now — see
+     * `supabase/migrations/20260815120200_drop_rpc_functions.sql`.
+     */
+    Functions: Record<never, never>;
 
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

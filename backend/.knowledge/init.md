@@ -211,7 +211,7 @@ Conventions applied across all tables:
 ### DDL
 
 ```sql
--- migration: 0001_init.sql
+-- migration: 20260815120000_init.sql
 create extension if not exists pgcrypto;
 
 create or replace function set_updated_at()
@@ -880,6 +880,17 @@ export const db = createClient<Database>(
   guardians in one request), write a Postgres function and call it via
   `db.rpc()`. Everything else stays single-statement and idempotent where
   possible.
+
+  > **Amended 2026-08-15.** The `db.rpc()` half of this didn't survive contact:
+  > logic in plpgsql cannot be stepped through, cannot be unit tested, and
+  > surfaces in a stack trace as a constraint name. Multi-statement writes now
+  > run as real transactions on a direct `pg` connection (`src/db/pool.ts`,
+  > `withTransaction`), with the rules in TypeScript. PostgREST still handles
+  > every single-statement call, and the database still enforces atomicity, the
+  > composite FKs, and the constraints — only the procedure moved. See "Two
+  > database clients" in the README;
+  > `20260815120200_drop_rpc_functions.sql` dropped the functions. Every mention
+  > of an RPC below reads as a transaction now.
 - The service-role key never leaves the server. Since there's no RLS, _every_
   authorization decision lives in the middleware and service layer — worth
   stating explicitly because there's no database-level safety net behind it.
@@ -1254,8 +1265,8 @@ Not true by default. Supabase ships default privileges granting `anon` and
 `authenticated` ALL on every new table in `public`; RLS is what normally makes
 those grants harmless. Disabling RLS without revoking them leaves the anon key —
 which is public, it ships in the frontend bundle — able to read and write every
-table. `0003_revoke_anon_access.sql` revokes them and alters default privileges
-so future tables inherit the posture.
+table. `20260815120100_revoke_anon_access.sql` revokes them and alters default
+privileges so future tables inherit the posture.
 
 *Verify:* with Supabase running, query any table using the **anon** key. It must
 fail, not return rows.
@@ -1285,7 +1296,7 @@ here.**
   round-trip. Collapse it once confirmed against a live PostgREST.
 - §5's staff guardian rule ("only those linked to a student they can see") would
   need a three-level nested embed. It goes through a new
-  `guardian_branch_access` view in `0001_init.sql` instead.
+  `guardian_branch_access` view in `20260815120000_init.sql` instead.
 
 *Verify:* both are covered by `tests/isolation/` — the staff-scoping and
 `GET /me` cases. If the composite-FK embed does resolve cleanly against live
@@ -1306,6 +1317,6 @@ HTTP entry point in the tree is named the same way.
 against the OpenAPI document, so a route lost in the merge fails the suite.
 
 **Also worth knowing:** the composite FK constraints are named explicitly in
-`0001_init.sql` (`student_branches_student_fkey` and friends). PostgREST
-resolves embedded resources by constraint name, and auto-generated names are
+`20260815120000_init.sql` (`student_branches_student_fkey` and friends).
+PostgREST resolves embedded resources by constraint name, and auto-generated names are
 brittle to depend on. Renaming one breaks the embeds that reference it.

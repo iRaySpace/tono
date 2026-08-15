@@ -332,7 +332,7 @@ async function buildGuardianInsert(
 /**
  * Change a link's relationship or promote it to primary.
  *
- * Promotion goes through the RPC, which demotes the existing primary in the
+ * Promotion goes through the repository transaction, which demotes the existing primary in the
  * same transaction — `student_guardians_one_primary` is a partial unique index,
  * so there is no ordering of two separate statements that avoids either a
  * failure or a window with two primaries.

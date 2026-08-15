@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { translateDbError } from '../../src/db/errors.js';
+import { translateDbError, translatePgError } from '../../src/db/errors.js';
 import {
   ConflictError,
   InternalError,
@@ -71,5 +71,45 @@ describe('translateDbError', () => {
     );
 
     expect(error.details).toEqual({ constraint: 'branches_name_per_org' });
+  });
+});
+
+/**
+ * The transactional writes go through `pg` rather than PostgREST, so the same
+ * table has a second entry point. Different error shape, same domain errors —
+ * a service must not be able to tell which client produced the failure.
+ */
+describe('translatePgError', () => {
+  function pgDriverError(code: string, constraint?: string, message = 'boom'): Error {
+    return Object.assign(new Error(message), { code, constraint });
+  }
+
+  it('maps the same codes as the PostgREST path', () => {
+    expect(translatePgError(pgDriverError('23505'))).toBeInstanceOf(ConflictError);
+    expect(translatePgError(pgDriverError('23503'))).toBeInstanceOf(UnprocessableError);
+    expect(translatePgError(pgDriverError('23514'))).toBeInstanceOf(ValidationError);
+    expect(translatePgError(pgDriverError('23502'))).toBeInstanceOf(ValidationError);
+    expect(translatePgError(pgDriverError('08006'))).toBeInstanceOf(InternalError);
+  });
+
+  it('takes the constraint name from the driver instead of scraping the message', () => {
+    const error = translatePgError(pgDriverError('23505', 'organizations_slug_key'));
+
+    expect(error.details).toEqual({ constraint: 'organizations_slug_key' });
+  });
+
+  it('uses the caller message', () => {
+    const error = translatePgError(pgDriverError('23503'), {
+      reference: 'One or more branches do not exist in this organization',
+    });
+
+    expect(error.message).toBe('One or more branches do not exist in this organization');
+  });
+
+  it('maps a connection failure — which has no code — to a 500', () => {
+    const error = translatePgError(new Error('pool is draining'));
+
+    expect(error).toBeInstanceOf(InternalError);
+    expect(error.status).toBe(500);
   });
 });

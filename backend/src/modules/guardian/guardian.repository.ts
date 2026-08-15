@@ -19,7 +19,7 @@ const GUARDIAN_COLUMNS =
  *
  * Cost: one extra round-trip for branch-scoped callers, and an `in` list whose
  * size tracks the branch's guardian count. Fine at music-school scale; the fix
- * when it isn't is to move the whole query into an RPC.
+ * when it isn't is to move the whole query onto the direct connection.
  */
 async function visibleGuardianIds(ctx: TenantContext): Promise<string[]> {
   const branchIds = ctx.branchIds ?? [];

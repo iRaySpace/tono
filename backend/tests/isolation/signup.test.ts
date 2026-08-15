@@ -131,7 +131,7 @@ describe('POST /api/v1/organizations', () => {
   });
 
   it('leaves no orphan organization when the profile insert fails', async () => {
-    // The reason this is one RPC rather than two PostgREST calls: an
+    // The reason this is one transaction rather than two PostgREST calls: an
     // organization with no admin is unrecoverable without support.
     const user = await newConfirmedUser();
 

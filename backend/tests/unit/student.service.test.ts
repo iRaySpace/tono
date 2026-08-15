@@ -261,7 +261,7 @@ describe('attachGuardian', () => {
 });
 
 describe('updateGuardianLink', () => {
-  it('promotes a new primary through the RPC that demotes the old one', async () => {
+  it('promotes a new primary through the write that demotes the old one', async () => {
     // `student_guardians_one_primary` is a partial unique index, so demote and
     // promote have to happen in one transaction — there is no ordering of two
     // statements that avoids either a failure or a two-primary window.

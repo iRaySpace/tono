@@ -10,6 +10,9 @@ process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL ??= 'silent';
 process.env.SUPABASE_URL ??= 'http://127.0.0.1:54321';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test-service-role-key';
+// The transactional writes use a direct connection. Unit and smoke never open
+// one — the pool is lazy — but env parsing still demands the key.
+process.env.DATABASE_URL ??= 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 process.env.CORS_ORIGINS ??= '*';
 
 // Caching a profile across tests would leak one test's identity into the next.
