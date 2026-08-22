@@ -1,0 +1,121 @@
+<div class="max-w-full overflow-x-auto">
+  <table class="min-w-full">
+    <thead class="border-gray-100 border-y dark:border-white/[0.05]">
+      <tr>
+        <th class="py-3 pl-5 pr-4 font-normal text-gray-500 text-start text-theme-sm dark:text-gray-400 sm:pl-6">
+          Name
+        </th>
+        <th class="px-4 py-3 font-normal text-gray-500 text-start text-theme-sm dark:text-gray-400">
+          Address
+        </th>
+        <th class="px-4 py-3 font-normal text-gray-500 text-start text-theme-sm dark:text-gray-400">
+          City / Province
+        </th>
+        <th class="px-4 py-3 font-normal text-gray-500 text-start text-theme-sm dark:text-gray-400">
+          Phone
+        </th>
+        <th
+          class="py-3 pl-4 font-normal text-gray-500 text-start text-theme-sm dark:text-gray-400"
+          [ngClass]="canWrite ? 'pr-4' : 'pr-5 sm:pr-6'"
+        >
+          Email
+        </th>
+        @if (canWrite) {
+          <th class="py-3 pl-4 pr-5 font-normal text-gray-500 text-start text-theme-sm dark:text-gray-400 sm:pr-6">
+            <span class="sr-only">Actions</span>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100 dark:divide-white/[0.05]">
+      @for (branch of rows; track branch.id) {
+        <!-- The whole row opens the branch, but only for someone who can edit
+             it: a row that invites a click and answers with a 403 is worse
+             than one that never invited it. `role`/`tabindex` are bound rather
+             than static for the same reason — a read-only row should not
+             announce itself as a control or take a tab stop. -->
+        <tr
+          [attr.role]="canWrite ? 'button' : null"
+          [attr.tabindex]="canWrite ? 0 : null"
+          [attr.aria-label]="canWrite ? 'Edit ' + branch.branch_name : null"
+          [class]="
+            canWrite
+              ? 'cursor-pointer transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03]'
+              : ''
+          "
+          (click)="onRowClick(branch)"
+          (keydown.enter)="onRowClick(branch)"
+          (keydown.space)="onRowKeydownSpace($event, branch)"
+        >
+          <td class="py-4 pl-5 pr-4 sm:pl-6">
+            <span class="block font-medium text-gray-700 text-theme-sm dark:text-gray-400">
+              {{ branch.branch_name }}
+            </span>
+          </td>
+          <td class="px-4 py-4 text-gray-700 text-theme-sm dark:text-gray-400">
+            <span class="block">{{ branch.line_1 }}</span>
+            <!-- Second line only when there is one: an empty span still costs a
+                 line box and makes every row in the table taller. -->
+            @if (branch.line_2) {
+              <span class="block text-gray-500 dark:text-gray-500">{{ branch.line_2 }}</span>
+            }
+          </td>
+          <td class="px-4 py-4 text-gray-700 whitespace-nowrap text-theme-sm dark:text-gray-400">
+            {{ branch.city_town }}, {{ branch.province }}
+          </td>
+          <td class="px-4 py-4 text-gray-700 whitespace-nowrap text-theme-sm dark:text-gray-400">
+            <!-- An em dash, not a blank cell: blank reads as a rendering bug,
+                 and both columns are genuinely optional on the server. -->
+            {{ branch.phone_no ?? '—' }}
+          </td>
+          <td
+            class="py-4 pl-4 text-gray-700 text-theme-sm dark:text-gray-400"
+            [ngClass]="canWrite ? 'pr-4' : 'pr-5 sm:pr-6'"
+          >
+            {{ branch.email ?? '—' }}
+          </td>
+          @if (canWrite) {
+            <!-- Stops the row handler: without this, opening the `⋯` menu also
+                 opens the edit modal on top of it. -->
+            <td
+              data-actions-cell
+              (click)="$event.stopPropagation()"
+              class="py-4 pl-4 pr-5 text-gray-700 text-theme-sm dark:text-gray-400 sm:pr-6"
+            >
+              <div class="relative inline-block">
+                <app-table-dropdown>
+                  <div dropdown-button>
+                    <button
+                      type="button"
+                      class="text-gray-500 dark:text-gray-400"
+                      [attr.aria-label]="'Actions for ' + branch.branch_name"
+                    >
+                      <svg class="fill-current" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.99902 10.245C6.96552 10.245 7.74902 11.0285 7.74902 11.995V12.005C7.74902 12.9715 6.96552 13.755 5.99902 13.755C5.03253 13.755 4.24902 12.9715 4.24902 12.005V11.995C4.24902 11.0285 5.03253 10.245 5.99902 10.245ZM17.999 10.245C18.9655 10.245 19.749 11.0285 19.749 11.995V12.005C19.749 12.9715 18.9655 13.755 17.999 13.755C17.0325 13.755 16.249 12.9715 16.249 12.005V11.995C16.249 11.0285 17.0325 10.245 17.999 10.245ZM13.749 11.995C13.749 11.0285 12.9655 10.245 11.999 10.245C11.0325 10.245 10.249 11.0285 10.249 11.995V12.005C10.249 12.9715 11.0325 13.755 11.999 13.755C12.9655 13.755 13.749 12.9715 13.749 12.005V11.995Z" fill="" /></svg>
+                    </button>
+                  </div>
+                  <div dropdown-content>
+                    <!-- The demo's equivalents carry no click binding; these do. -->
+                    <button
+                      type="button"
+                      (click)="edit.emit(branch)"
+                      class="text-xs flex w-full rounded-lg px-3 py-2 text-left font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      (click)="remove.emit(branch)"
+                      class="text-xs flex w-full rounded-lg px-3 py-2 text-left font-medium text-error-500 hover:bg-error-50 dark:hover:bg-error-500/10"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </app-table-dropdown>
+              </div>
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

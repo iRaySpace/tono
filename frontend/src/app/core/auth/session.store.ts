@@ -4,7 +4,7 @@ import { Session } from '@supabase/supabase-js';
 import { Observable, defer, filter, firstValueFrom, of, take, throwError, timer } from 'rxjs';
 import { retry } from 'rxjs/operators';
 import { ApiError } from '../http/api.types';
-import { Me } from '../me/me.types';
+import { Me, Role } from '../me/me.types';
 import { MeService } from '../me/me.service';
 import { SUPABASE } from '../supabase/supabase.client';
 
@@ -54,6 +54,17 @@ export class SessionStore {
 
   readonly organization = computed(() => this._me()?.organization ?? null);
   readonly isSuspended = computed(() => this.organization()?.status === 'suspended');
+
+  /** Null until `GET /me` answers — not a default of `staff`. */
+  readonly role = computed<Role | null>(() => this._me()?.profile.role ?? null);
+
+  /**
+   * Whether to render write controls. It is *not* the security boundary — the
+   * backend gates every write with `requireAdmin` and answers 403 regardless of
+   * what this says. Its job is to keep buttons off the screen that would only
+   * ever fail, which is a UX concern rather than an authorization one.
+   */
+  readonly isAdmin = computed(() => isAdminRole(this.role()));
 
   /**
    * Created here rather than inside a guard: `toObservable` needs an injection
@@ -225,6 +236,19 @@ function identityOf(session: Session | null): string | null {
  * Exported for its spec: this function is the whole routing decision for a
  * failed `/me`, and it is worth testing without a Supabase client in the way.
  */
+/**
+ * Whether a role may write. Pure and exported so it can be tested without
+ * constructing `SessionStore`, which injects `SUPABASE` and starts listening to
+ * auth events the moment it exists.
+ *
+ * `platform_admin` is included deliberately: they belong to no organization, so
+ * a check spelled `role === 'admin'` would lock out the one account meant to
+ * see everything.
+ */
+export function isAdminRole(role: Role | null): boolean {
+  return role === 'admin' || role === 'platform_admin';
+}
+
 export function stateFromMeFailure(error: unknown): SessionState {
   if (!(error instanceof ApiError)) return 'unreachable';
 

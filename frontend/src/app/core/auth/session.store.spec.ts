@@ -1,5 +1,5 @@
 import { ApiError } from '../http/api.types';
-import { stateFromMeFailure } from './session.store';
+import { isAdminRole, stateFromMeFailure } from './session.store';
 
 /**
  * The read that routes a failed `GET /me`.
@@ -54,5 +54,38 @@ describe('stateFromMeFailure', () => {
 
   it('reads a non-ApiError throw as unreachable', () => {
     expect(stateFromMeFailure(new TypeError('boom'))).toBe('unreachable');
+  });
+});
+
+/**
+ * Who counts as an admin.
+ *
+ * Extracted as a pure function rather than tested through `SessionStore`,
+ * because constructing that store injects `SUPABASE` and starts listening to
+ * auth events — standing up a Supabase double for two computed signals would
+ * cost more than it proves. `isAdmin` is a one-line `computed` over this.
+ *
+ * The `platform_admin` case is the one worth pinning: they belong to no
+ * organization, so a check written as `role === 'admin'` silently locks out the
+ * one account that is meant to see everything.
+ */
+describe('isAdminRole', () => {
+
+  it('counts an organization admin', () => {
+    expect(isAdminRole('admin')).toBe(true);
+  });
+
+  it('counts a platform admin', () => {
+    expect(isAdminRole('platform_admin')).toBe(true);
+  });
+
+  it('does not count staff', () => {
+    // Front desk and teachers are both `staff`; there is no teacher role.
+    expect(isAdminRole('staff')).toBe(false);
+  });
+
+  it('does not count an unresolved role', () => {
+    // `me()` has not answered yet. Write controls must stay hidden until it has.
+    expect(isAdminRole(null)).toBe(false);
   });
 });

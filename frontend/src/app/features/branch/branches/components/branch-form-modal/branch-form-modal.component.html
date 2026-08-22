@@ -1,0 +1,147 @@
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[700px] overflow-y-auto"
+>
+  <div class="relative w-full p-4 bg-white no-scrollbar rounded-3xl dark:bg-gray-900 lg:p-11">
+    <div class="px-2 pr-14">
+      <h4 class="mb-2 text-2xl font-semibold text-gray-800 dark:text-white/90">
+        {{ isEdit ? 'Edit branch' : 'Add a branch' }}
+      </h4>
+      <p class="mb-6 text-sm text-gray-500 dark:text-gray-400 lg:mb-7">
+        A branch is a physical location of your school. Staff are assigned to
+        branches, so this also decides what they can see.
+      </p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col">
+      <div class="px-2">
+        @if (errorMessage) {
+          <div class="p-3 mb-5 text-sm rounded-lg bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400">
+            {{ errorMessage }}
+            @if (retryable) {
+              <span class="block mt-1 text-xs">You can try saving again.</span>
+            }
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2">
+          <div class="lg:col-span-2">
+            <app-label for="branch_name">Branch name<span class="text-error-500">*</span></app-label>
+            <app-input-field
+              id="branch_name"
+              formControlName="branch_name"
+              placeholder="Main Campus"
+              [error]="showError('branch_name')"
+              [hint]="errorFor('branch_name')"
+              (valueChange)="clearServerError('branch_name')"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-label for="line_1">Address line 1<span class="text-error-500">*</span></app-label>
+            <app-input-field
+              id="line_1"
+              formControlName="line_1"
+              placeholder="12 Wilson Street"
+              [error]="showError('line_1')"
+              [hint]="errorFor('line_1')"
+              (valueChange)="clearServerError('line_1')"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-label for="line_2">Address line 2</app-label>
+            <app-input-field
+              id="line_2"
+              formControlName="line_2"
+              placeholder="Unit 4B"
+              [error]="showError('line_2')"
+              [hint]="errorFor('line_2')"
+              (valueChange)="clearServerError('line_2')"
+            />
+          </div>
+
+          <div>
+            <app-label for="city_town">City or town<span class="text-error-500">*</span></app-label>
+            <app-input-field
+              id="city_town"
+              formControlName="city_town"
+              placeholder="San Juan"
+              [error]="showError('city_town')"
+              [hint]="errorFor('city_town')"
+              (valueChange)="clearServerError('city_town')"
+            />
+          </div>
+
+          <div>
+            <app-label for="province">Province<span class="text-error-500">*</span></app-label>
+            <app-input-field
+              id="province"
+              formControlName="province"
+              placeholder="Metro Manila"
+              [error]="showError('province')"
+              [hint]="errorFor('province')"
+              (valueChange)="clearServerError('province')"
+            />
+          </div>
+
+          <div>
+            <app-label for="zip_code">ZIP code</app-label>
+            <app-input-field
+              id="zip_code"
+              formControlName="zip_code"
+              placeholder="1500"
+              [error]="showError('zip_code')"
+              [hint]="errorFor('zip_code')"
+              (valueChange)="clearServerError('zip_code')"
+            />
+          </div>
+
+          <div>
+            <app-label for="phone_no">Phone number</app-label>
+            <app-input-field
+              id="phone_no"
+              formControlName="phone_no"
+              placeholder="0917 123 4567"
+              [error]="showError('phone_no')"
+              [hint]="errorFor('phone_no')"
+              (valueChange)="clearServerError('phone_no')"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-label for="email">Email</app-label>
+            <app-input-field
+              id="email"
+              type="email"
+              formControlName="email"
+              placeholder="main@school.example"
+              [error]="showError('email')"
+              [hint]="errorFor('email')"
+              (valueChange)="clearServerError('email')"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 px-2 mt-6 lg:justify-end">
+        <button
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="submitting"
+          class="flex w-full justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] sm:w-auto"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="!canSave"
+          class="flex w-full justify-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 disabled:bg-brand-300 sm:w-auto"
+        >
+          {{ submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add branch' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</app-modal>

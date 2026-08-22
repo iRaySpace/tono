@@ -36,6 +36,18 @@ export class TableDropdownComponent {
         this.contentRef.nativeElement,
         {
           placement: 'bottom-end',
+          // Every table that uses this menu wraps itself in `overflow-x-auto`
+          // so wide tables scroll on narrow screens — and any overflow other
+          // than `visible` clips its descendants. With Popper's default
+          // `absolute` strategy the menu is a descendant, so it was cut off at
+          // the edge of the scroll box instead of opening over the page.
+          //
+          // `fixed` positions it against the viewport instead, which overflow
+          // does not clip. The one thing that would break it is an ancestor
+          // with a `transform`, `filter` or `will-change`, since those make a
+          // new containing block for fixed children — worth knowing before
+          // wrapping a table in an animation.
+          strategy: 'fixed',
           modifiers: [
             {
               name: 'offset',

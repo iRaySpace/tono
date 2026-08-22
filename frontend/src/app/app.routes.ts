@@ -57,6 +57,12 @@ export const routes: Routes = [
         component:BasicTablesComponent,
         title:'Angular Basic Tables Dashboard | TailAdmin - Angular Admin Dashboard Template'
       },
+      // Tono's own screens, lazy — the TailAdmin demo pages above are eager.
+      {
+        path: 'branches',
+        loadChildren: () =>
+          import('./features/branch/branch.routes').then((m) => m.BRANCH_ROUTES),
+      },
       {
         path:'blank',
         component:BlankComponent,
