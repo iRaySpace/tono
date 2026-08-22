@@ -129,6 +129,14 @@ There is deliberately no route-level admin guard either. A guard would have to
 invent a destination for someone who is signed in, provisioned, and simply not
 allowed here — and that is a `destinations.ts` decision, not a detail.
 
+`features/password` since added the first new row to that table in a while
+(`needs_password` → `/set-password`) and is worth reading as the shape such a
+change takes: a member on `SessionState`, one `case`, and the exhaustive switch
+refusing to compile until every guard's answer is written down. The admin case
+is harder than that one — `needs_password` has an obvious destination and "not
+an admin" does not — but the mechanism is now demonstrated rather than
+hypothetical.
+
 ## One invariant, three layers, two statuses
 
 A staff member must be assigned at least one branch. The backend enforces it in
@@ -174,15 +182,36 @@ a backend documentation bug into two code paths.
 It renders in the banner and **not** as a field error, with the form still
 filled: Supabase would not send the email, which is nothing the person typed.
 
-## Nothing distinguishes "invited" from "signed in"
+## Nothing in *this table* distinguishes "invited" from "signed in"
 
 The row is `active` the moment it is written, and no endpoint reports whether
 the invite was accepted. There is also no resend endpoint. So the toast says
 "Invite sent to …" and nothing stronger — an "Invited" state would be a backend
 change, not a frontend one.
 
-Supabase owns the credential throughout. This app never handles the invite email
-or the eventual password.
+Supabase owns the invite **email**. It no longer owns the password: an invited
+`auth.users` row has no credential at all, so `/set-password` is where one gets
+chosen — see `.knowledge/features-password.md`. Until that shipped, an invited
+person reached the dashboard on a link-issued session and was locked out the
+moment it expired.
+
+**That feature does not hand this screen an "Invited" badge, and the trap is
+worth naming.** `user_metadata.password_set` says whether an account has chosen
+a password, which is very nearly the question this column would want to answer.
+It is unreachable from here for two separate reasons, and only the second is
+obvious:
+
+- It lives in `auth.users`, not on `profiles`. `GET /profiles` selects
+  `PROFILE_COLUMNS` and never joins auth, so the flag is simply not in the
+  payload. Only `GET /me` sees it, and only for the person asking.
+- Even reachable, it would be **the wrong answer**. The flag is
+  client-writable and is stamped on any successful password sign-in, so it
+  reads true for a long-standing colleague who never saw an invite and false
+  for someone who has been signed in all week on a link-issued session. It
+  answers "has a credential", not "accepted the invite".
+
+Building the badge on it would mean a backend change *and* a different signal.
+Both are still absent, so the sentence above stands unchanged.
 
 ## Editing sends a diff, and cannot clear a name
 
@@ -371,6 +400,16 @@ an invite that cannot name a branch cannot succeed anyway.
   list; every other filter is already radios for exactly this reason.
 - The invite email is the one action with no undo and no dry run. Manual testing
   needs a disposable or plus-addressed inbox, never a colleague's address.
+- **`inviteUserByEmail` still sends no `redirectTo`** (`profile.repository.ts:201`),
+  so the invite link lands wherever the Supabase project's single **Site URL**
+  points. That value is now configured, and the invite therefore lands somewhere
+  real — but it is *one* value, and it cannot serve a dev origin and production
+  at the same time. Whichever one it names, invites for the other are broken,
+  silently and with no signal inside the app. The fix is three lines of backend
+  — an `APP_URL` env var and one options argument at the call site — and is
+  deliberately not taken yet; see `SPEC.md` §2 and §11.
+  Recovery mail is unaffected: `resetPasswordForEmail` carries its own
+  `redirectTo`, so only the invite depends on this setting.
 - The sidebar still has no "School" group. `Branch` and `Staff` are siblings in
   the main nav; grouping waits for Students, as `features-branch.md` predicted.
 - `TableDropdownComponent` still leaks a document listener per instance —
@@ -391,3 +430,5 @@ an invite that cannot name a branch cannot succeed anyway.
   departures
 - `.knowledge/features-branch.md` — the table, modal and loading patterns this
   copies, and the two shared-component defects still open
+- `.knowledge/features-password.md` — where the invited account gets a
+  credential, and why the invite needs no landing route of its own

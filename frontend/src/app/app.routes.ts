@@ -142,6 +142,18 @@ export const routes: Routes = [
         (m) => m.VERIFY_EMAIL_ROUTES,
       ),
   },
+  // where an account gets a credential: the invite link lands on `/` and the
+  // `needs_password` state forwards here, so there is no `/accept-invite`
+  {
+    path: 'set-password',
+    loadChildren: () =>
+      import('./features/password/password.routes').then((m) => m.SET_PASSWORD_ROUTES),
+  },
+  {
+    path: 'forgot-password',
+    loadChildren: () =>
+      import('./features/password/password.routes').then((m) => m.FORGOT_PASSWORD_ROUTES),
+  },
   {
     path: 'onboarding',
     loadChildren: () =>

@@ -4,6 +4,7 @@ import { Session } from '@supabase/supabase-js';
 import { Observable, defer, filter, firstValueFrom, of, take, throwError, timer } from 'rxjs';
 import { retry } from 'rxjs/operators';
 import { ApiError } from '../http/api.types';
+import { PASSWORD_SET_KEY } from './auth.types';
 import { Me, Role } from '../me/me.types';
 import { MeService } from '../me/me.service';
 import { SUPABASE } from '../supabase/supabase.client';
@@ -19,6 +20,15 @@ export type SessionState =
   | 'loading'
   | 'anonymous'
   | 'unverified'
+  /**
+   * Signed in, but the account has never told us it has a password. The state
+   * an invited person is in from the moment they open the invite link: the
+   * admin already wrote their profile, so `GET /me` answers perfectly, and
+   * `inviteUserByEmail` created an `auth.users` row with no credential at all.
+   * Without this they reach the dashboard and are locked out the moment the
+   * session expires.
+   */
+  | 'needs_password'
   /** Confirmed address, no profile. A **normal** state, not an error. */
   | 'unprovisioned'
   | 'ready'
@@ -185,9 +195,13 @@ export class SessionStore {
         ),
       );
 
-      return this.settle(me, me.profile.status === 'inactive' ? 'revoked' : 'ready');
+      const state = me.profile.status === 'inactive' ? 'revoked' : 'ready';
+      return this.settle(me, withPasswordState(state, needsPasswordOf(session)));
     } catch (error) {
-      return this.settle(null, stateFromMeFailure(error));
+      return this.settle(
+        null,
+        withPasswordState(stateFromMeFailure(error), needsPasswordOf(session)),
+      );
     }
   }
 
@@ -236,6 +250,55 @@ function identityOf(session: Session | null): string | null {
  * Exported for its spec: this function is the whole routing decision for a
  * failed `/me`, and it is worth testing without a Supabase client in the way.
  */
+/**
+ * Whether this session belongs to someone who still has to choose a password.
+ *
+ * Two conditions, and the **first one is the load-bearing one**:
+ *
+ * - `invited_at` is stamped by `admin.inviteUserByEmail` and by nothing else.
+ *   Self-serve signup never sets it, so an account created through `/signup`
+ *   can never be asked, no matter what its metadata says.
+ * - `user_metadata.password_set` then says whether that invited person has
+ *   already been through `/set-password`.
+ *
+ * The first condition exists because the earlier reading — "no flag means ask"
+ * — was wrong in two ways at once. It asked every account that predated the
+ * flag, and worse, it asked accounts that had just proved they had a password:
+ * `AuthService.signIn` stamps fire-and-forget, so the `SIGNED_IN` session
+ * arrives here with metadata written *after* it was issued, and the store
+ * resolved from the stale copy. Someone signing in with the correct password
+ * was sent to set one.
+ *
+ * Inverting it fixes both. Absence of `invited_at` now means "not our
+ * business", which is the honest reading: this app only knows of one way an
+ * account can exist without a password, and that is the staff invite.
+ */
+export function needsPasswordOf(session: Session | null): boolean {
+  const user = session?.user;
+  if (!user?.invited_at) return false;
+  return !user.user_metadata?.[PASSWORD_SET_KEY];
+}
+
+/**
+ * Lays the password question over an already-resolved state.
+ *
+ * It overrides **only** `ready` and `unprovisioned` — the two states that mean
+ * "signed in and legitimately here". The three it deliberately leaves alone:
+ *
+ * - `unverified`, because proving you own the address comes first;
+ * - `revoked`, because offering a deactivated person a password screen is a
+ *   promise about what happens next that the backend will not keep;
+ * - `unreachable`, because it means we learned nothing, and guessing from it is
+ *   the mistake `stateFromMeFailure` exists to document.
+ *
+ * Pure and exported so all six of those can be tested without a Supabase
+ * client, exactly like `isAdminRole`.
+ */
+export function withPasswordState(state: SessionState, needsPassword: boolean): SessionState {
+  if (!needsPassword) return state;
+  return state === 'ready' || state === 'unprovisioned' ? 'needs_password' : state;
+}
+
 /**
  * Whether a role may write. Pure and exported so it can be tested without
  * constructing `SessionStore`, which injects `SUPABASE` and starts listening to

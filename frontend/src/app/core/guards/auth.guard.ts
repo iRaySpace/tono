@@ -5,9 +5,9 @@ import { SessionStore } from '../auth/session.store';
 import { destinationFor } from './destinations';
 
 /**
- * Requires a session — nothing more. `unverified` and `unprovisioned` pass,
- * because both are people who are signed in and mid-flow; the screens behind
- * this guard are the ones that finish the flow.
+ * Requires a session — nothing more. `unverified`, `needs_password` and
+ * `unprovisioned` pass, because all three are people who are signed in and
+ * mid-flow; the screens behind this guard are the ones that finish the flow.
  *
  * Written as a list of what it *admits* rather than what it turns away. The
  * inverse reading — "anything that isn't anonymous or revoked" — quietly
@@ -23,7 +23,10 @@ export const authGuard: CanActivateFn = (_route, routerState) => {
   const router = inject(Router);
   return store.settled().pipe(
     map((state) =>
-      state === 'unverified' || state === 'unprovisioned' || state === 'ready'
+      state === 'unverified' ||
+      state === 'needs_password' ||
+      state === 'unprovisioned' ||
+      state === 'ready'
         ? true
         : destinationFor(router, state, routerState.url),
     ),

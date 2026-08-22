@@ -18,6 +18,10 @@ export function destinationFor(
       return router.createUrlTree(['/onboarding']);
     case 'unverified':
       return router.createUrlTree(['/verify-email']);
+    case 'needs_password':
+      // No `returnUrl`: there is one thing to do there, and where they go
+      // afterwards is this same table read again once the flag flips.
+      return router.createUrlTree(['/set-password']);
     case 'unreachable':
       // No `returnUrl`: the screen re-asks `/me` and forwards on whatever comes
       // back, so a second opinion about the destination would only fight it.

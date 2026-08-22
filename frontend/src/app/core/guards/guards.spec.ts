@@ -31,6 +31,7 @@ describe('guards', () => {
     'loading',
     'anonymous',
     'unverified',
+    'needs_password',
     'unprovisioned',
     'ready',
     'revoked',
@@ -76,7 +77,14 @@ describe('guards', () => {
   describe('authGuard — requires a session, nothing more', () => {
 
     it('admits everyone who is signed in and mid-flow', async () => {
-      for (const s of ['unverified', 'unprovisioned', 'ready'] as SessionState[]) {
+      // `needs_password` included: `/set-password` sits behind this guard, so
+      // a guard that turned it away would forward to a screen it also blocks.
+      for (const s of [
+        'unverified',
+        'needs_password',
+        'unprovisioned',
+        'ready',
+      ] as SessionState[]) {
         expect(await run(authGuard, s)).toBe(true);
       }
     });
@@ -107,6 +115,13 @@ describe('guards', () => {
     it('sends an unreachable session to the unavailable screen', async () => {
       expect(await run(appGuard, 'unreachable', '/profile')).toBe('/unavailable');
     });
+
+    it('forwards an invited person with no password to set one', async () => {
+      // The whole feature in one assertion: an invite link lands on `/`, and
+      // this is what stops the dashboard rendering for someone who has no way
+      // back in once the session expires.
+      expect(await run(appGuard, 'needs_password', '/staff')).toBe('/set-password');
+    });
   });
 
   describe('onboardingGuard — requires unprovisioned', () => {
@@ -135,6 +150,12 @@ describe('guards', () => {
       for (const s of rejected(['anonymous', 'revoked'])) {
         expect(await run(guestGuard, s)).not.toBe(true);
       }
+    });
+
+    it('forwards someone with no password to set one', async () => {
+      // Reaching /signin with a half-finished account is not a reason to offer
+      // a second one.
+      expect(await run(guestGuard, 'needs_password')).toBe('/set-password');
     });
 
     it('forwards an unreachable session to the unavailable screen', async () => {

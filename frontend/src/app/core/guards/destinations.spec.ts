@@ -44,6 +44,16 @@ describe('destinationFor', () => {
     expect(url('anonymous', '/')).toBe('/signin');
   });
 
+  it('sends a session with no password to the set-password screen', () => {
+    expect(url('needs_password')).toBe('/set-password');
+  });
+
+  it('does not carry a returnUrl into the set-password screen', () => {
+    // There is one thing to do there and one place to go afterwards, and that
+    // place is `destinationFor` again once the flag flips.
+    expect(url('needs_password', '/staff')).toBe('/set-password');
+  });
+
   it('sends an unreachable session to the unavailable screen', () => {
     expect(url('unreachable')).toBe('/unavailable');
   });

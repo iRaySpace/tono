@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { AuthError, Session } from '@supabase/supabase-js';
 import { Observable, from, map } from 'rxjs';
 import { SUPABASE } from '../supabase/supabase.client';
-import { AuthFailure, Credentials, SignUpResult } from './auth.types';
+import { AuthFailure, Credentials, PASSWORD_SET_KEY, SignUpResult } from './auth.types';
 
 /**
  * Everything this app does with Supabase auth. Root-provided: the session
@@ -59,6 +59,13 @@ export class AuthService {
       // non-null on the success branch.
       map((response) => {
         if (response.error) throw toFailure(response.error);
+        // Repairs an invited account whose flag write did not land: signing in
+        // with a password proves there is one. It is *not* what protects
+        // self-signup accounts — `needsPasswordOf` never asks those, because
+        // they carry no `invited_at`. Relying on this stamp for that was the
+        // bug: it is fire-and-forget, so the session that triggers the resolve
+        // is issued before the write lands.
+        this.stampPasswordSet(response.data.session);
         return response.data.session;
       }),
     );
@@ -85,12 +92,81 @@ export class AuthService {
     );
   }
 
+  /**
+   * Sets or replaces the password on the current session.
+   *
+   * The password and the flag go in **one** `updateUser` call, not two: a flag
+   * written beside a password change that failed would wave someone past the
+   * gate with no credential, which is the one thing the gate exists to catch.
+   */
+  updatePassword(password: string): Observable<void> {
+    return from(
+      this.supabase.auth.updateUser({
+        password,
+        data: { [PASSWORD_SET_KEY]: true },
+      }),
+    ).pipe(
+      map(({ error }) => {
+        if (error) throw toFailure(error);
+      }),
+    );
+  }
+
+  /**
+   * Sends the "set a new password" mail.
+   *
+   * Carries its own `redirectTo`, so unlike the staff invite this flow does not
+   * depend on the project's single Site URL — it does need the origin in
+   * Supabase's Additional Redirect URLs, or the link quietly falls back to Site
+   * URL and appears to do nothing.
+   *
+   * `?flow=recovery` is how `/set-password` tells this arrival from an invite.
+   * The URL fragment cannot answer that: `detectSessionInUrl` has consumed it
+   * before the page renders.
+   *
+   * Supabase answers success for an address with no account, and the caller
+   * must not undo that by rendering anything different.
+   */
+  requestPasswordReset(email: string): Observable<void> {
+    return from(
+      this.supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/set-password?flow=recovery`,
+      }),
+    ).pipe(
+      map(({ error }) => {
+        if (error) throw toFailure(error);
+      }),
+    );
+  }
+
   signOut(): Observable<void> {
     return from(this.supabase.auth.signOut()).pipe(
       map(({ error }) => {
         if (error) throw toFailure(error);
       }),
     );
+  }
+
+  /**
+   * Records that this account has a password, if it does not say so already.
+   *
+   * Deliberately fire-and-forget. The person is signed in the moment their
+   * credentials check out, and a slow — or failed — metadata write must not
+   * hold the redirect or turn a good sign-in into a bad one.
+   *
+   * The already-set check is not an optimisation detail: without it this is an
+   * extra round-trip on every single sign-in, for a value that never changes
+   * back.
+   */
+  private stampPasswordSet(session: Session | null): void {
+    if (!session || session.user.user_metadata?.[PASSWORD_SET_KEY]) return;
+
+    Promise.resolve(
+      this.supabase.auth.updateUser({ data: { [PASSWORD_SET_KEY]: true } }),
+    ).catch(() => {
+      // Nothing to do and nobody to tell: the gate asks again next time, and
+      // setting a password they already have is a small annoyance, not a lockout.
+    });
   }
 }
 
@@ -115,6 +191,19 @@ function toFailure(error: AuthError): AuthFailure {
   }
   if (code === 'user_already_exists' || code === 'email_exists') {
     return new AuthFailure('An account with this email already exists.', code, error.status);
+  }
+  if (code === 'same_password') {
+    return new AuthFailure(
+      "Choose a password you haven't used here before.",
+      code,
+      error.status,
+    );
+  }
+  if (code === 'session_expired' || code === 'refresh_token_not_found' || error.status === 401) {
+    // Invite and recovery links are single-use and time-limited, and an invite
+    // that sat in an inbox for a week is the normal way to reach this. The copy
+    // names the remedy; `/set-password` renders the route to it.
+    return new AuthFailure('This link has expired. Request a new one.', code, error.status);
   }
   if (code === 'weak_password') {
     return new AuthFailure(error.message, code, error.status);
