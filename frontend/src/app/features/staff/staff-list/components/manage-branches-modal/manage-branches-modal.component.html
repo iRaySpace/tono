@@ -1,0 +1,70 @@
+<app-modal
+  class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[560px] overflow-y-auto"
+>
+  <div class="relative w-full p-6 bg-white rounded-3xl dark:bg-gray-900 lg:p-10">
+    <h4 class="mb-2 text-2xl font-semibold text-gray-800 dark:text-white/90">
+      Branches for {{ displayName }}
+    </h4>
+    <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">
+      This is everything they can see. The change takes effect on their next
+      request — an open session does not have to sign out.
+    </p>
+
+    @if (errorMessage) {
+      <div class="p-3 mb-6 text-sm rounded-lg bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        {{ errorMessage }}
+      </div>
+    }
+
+    @if (branchesFailed) {
+      <div class="p-3 mb-6 text-sm rounded-lg bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+        Branches could not be loaded, so there is nothing to choose from. Close
+        this and try again.
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col">
+      <!-- Seeded on every open through `formControlName`, not `defaultSelected`
+           — the previous person's selection surviving a reopen would reassign
+           the wrong branches without anyone noticing. -->
+      <app-multi-select
+        label="Assigned branches"
+        formControlName="branch_ids"
+        [options]="branchOptions"
+        (selectionChange)="onSelectionChange()"
+      />
+      <p
+        class="mt-1.5 text-xs"
+        [class]="showFieldError() ? 'text-error-500' : 'text-gray-500'"
+      >
+        @if (errorForBranches(); as message) {
+          {{ message }}
+        } @else {
+          The whole set is replaced, so anything you remove here is removed for
+          them.
+        }
+      </p>
+
+      <div class="flex items-center gap-3 mt-6 lg:justify-end">
+        <button
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="submitting"
+          class="flex w-full justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] sm:w-auto"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="!canSave"
+          class="flex w-full justify-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 disabled:bg-brand-300 sm:w-auto"
+        >
+          {{ submitting ? 'Saving…' : 'Save branches' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</app-modal>

@@ -1,0 +1,158 @@
+<!-- `max-h` + `my-8` on the panel because the shared modal wrapper centres with
+     `items-center` and clips anything taller than the viewport. Seven fields is
+     tall enough to hit it; the branch form carries the same workaround. -->
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[700px] overflow-y-auto"
+>
+  <div class="relative w-full p-4 bg-white no-scrollbar rounded-3xl dark:bg-gray-900 lg:p-11">
+    <div class="px-2 pr-14">
+      <h4 class="mb-2 text-2xl font-semibold text-gray-800 dark:text-white/90">
+        Invite staff
+      </h4>
+      <p class="mb-6 text-sm text-gray-500 dark:text-gray-400 lg:mb-7">
+        We will email this person a link to set their own password. Their role
+        decides what they may do, and their branches decide what they can see.
+      </p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col">
+      <div class="px-2">
+        @if (errorMessage) {
+          <div class="p-3 mb-5 text-sm rounded-lg bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400">
+            {{ errorMessage }}
+            @if (retryable) {
+              <span class="block mt-1 text-xs">
+                Nothing was sent. You can try again with the same details.
+              </span>
+            }
+          </div>
+        }
+
+        @if (branchesFailed) {
+          <div class="p-3 mb-5 text-sm rounded-lg bg-warning-50 text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+            Branches could not be loaded, so a staff member cannot be assigned
+            one. Close this and try again, or invite an admin instead.
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2">
+          <div>
+            <app-label for="first_name">First name<span class="text-error-500">*</span></app-label>
+            <app-input-field
+              id="first_name"
+              formControlName="first_name"
+              placeholder="Maria"
+              [error]="showError('first_name')"
+              [hint]="errorFor('first_name')"
+              (valueChange)="clearServerError('first_name')"
+            />
+          </div>
+
+          <div>
+            <app-label for="middle_name">Middle name</app-label>
+            <app-input-field
+              id="middle_name"
+              formControlName="middle_name"
+              placeholder="Santos"
+              [error]="showError('middle_name')"
+              [hint]="errorFor('middle_name')"
+              (valueChange)="clearServerError('middle_name')"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-label for="last_name">Last name<span class="text-error-500">*</span></app-label>
+            <app-input-field
+              id="last_name"
+              formControlName="last_name"
+              placeholder="Cruz"
+              [error]="showError('last_name')"
+              [hint]="errorFor('last_name')"
+              (valueChange)="clearServerError('last_name')"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-label for="email">Email<span class="text-error-500">*</span></app-label>
+            <app-input-field
+              id="email"
+              type="email"
+              formControlName="email"
+              placeholder="maria@school.example"
+              [error]="showError('email')"
+              [hint]="errorFor('email') ?? 'The invite goes here, and this becomes their sign-in address.'"
+              (valueChange)="clearServerError('email')"
+            />
+          </div>
+
+          <div>
+            <app-label for="phone_no">Phone number</app-label>
+            <app-input-field
+              id="phone_no"
+              formControlName="phone_no"
+              placeholder="0917 123 4567"
+              [error]="showError('phone_no')"
+              [hint]="errorFor('phone_no')"
+              (valueChange)="clearServerError('phone_no')"
+            />
+          </div>
+
+          <div>
+            <app-label for="role">Role<span class="text-error-500">*</span></app-label>
+            <!-- `app-select` takes a value and emits one; the handler writes it
+                 back to the control. A single string has no stale-seeding
+                 problem to solve, so it stays as it is. -->
+            <app-select
+              [options]="roleOptions"
+              [value]="form.controls.role.value"
+              (valueChange)="onRoleChange($event)"
+            />
+            <p class="mt-1.5 text-xs text-gray-500">
+              Admins manage the whole school. Staff see only their branches.
+            </p>
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-multi-select
+              label="Branches"
+              formControlName="branch_ids"
+              [options]="branchOptions"
+            />
+            <p
+              class="mt-1.5 text-xs"
+              [class]="showError('branch_ids') ? 'text-error-500' : 'text-gray-500'"
+            >
+              @if (errorFor('branch_ids'); as message) {
+                {{ message }}
+              } @else if (isStaffInvite) {
+                A staff member must be assigned at least one branch.
+              } @else {
+                Admins are not branch-scoped — they can see every branch.
+              }
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 px-2 mt-6 lg:justify-end">
+        <button
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="submitting"
+          class="flex w-full justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] sm:w-auto"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="!canSubmit"
+          class="flex w-full justify-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 disabled:bg-brand-300 sm:w-auto"
+        >
+          {{ submitting ? 'Sending…' : 'Send invite' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</app-modal>

@@ -318,8 +318,12 @@ this screen — they just see less of it. A role gate would also need a home in
 
 ## Open
 
-- The sidebar entry sits in the main nav above `Forms`. Once Students and Staff
-  exist it probably heads a "School" group instead.
+- The sidebar entry sits in the main nav above `Forms`. `Staff` now exists as a
+  sibling directly below it (`.knowledge/features-staff.md`); once Students
+  lands too, the three probably head a "School" group instead. Regrouping is
+  safe now in a way it was not when this was written — submenu state is keyed by
+  a stable `NavItem.id` rather than by `$index`, which the staff feature had to
+  fix before it could hide one entry from non-admins.
 - `GET /branches/:id/students` is unused here. The roster belongs to the student
   module, on a branch detail screen that does not exist yet.
 - Page size is fixed at 10, with no control to change it.

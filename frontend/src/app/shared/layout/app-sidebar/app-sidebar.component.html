@@ -79,14 +79,14 @@
             }
           </h2>
           <ul class="flex flex-col gap-1">
-            @for (nav of navItems; track $index;let i = $index) {
+            @for (nav of visibleNavItems; track nav.id) {
             <li>
               @if (nav.subItems) {
                 <button
-                  (click)="toggleSubmenu('main',i)"
+                  (click)="toggleSubmenu('main', nav.id)"
                   class="menu-item group cursor-pointer"
-                  [class.menu-item-active]="openSubmenu === 'main-' + i"
-                  [class.menu-item-inactive]="openSubmenu !== 'main-' + i"
+                  [class.menu-item-active]="openSubmenu === 'main-' + nav.id"
+                  [class.menu-item-inactive]="openSubmenu !== 'main-' + nav.id"
                   [ngClass]="{
                     'xl:justify-center': !(
                       (isExpanded$ | async) || (isHovered$ | async)
@@ -97,8 +97,8 @@
                 >
                   <span
                     class="menu-item-icon-size"
-                    [class.menu-item-icon-active]="openSubmenu === 'main-' + i"
-                    [class.menu-item-icon-inactive]="openSubmenu !== 'main-' + i"
+                    [class.menu-item-icon-active]="openSubmenu === 'main-' + nav.id"
+                    [class.menu-item-icon-inactive]="openSubmenu !== 'main-' + nav.id"
                     [innerHTML]="nav.icon | safeHtml"
                   >
                   </span>
@@ -114,8 +114,8 @@
                   <span
                     class="ml-auto absolute right-10 menu-dropdown-badge"
                     [ngClass]="{
-                      'menu-dropdown-badge-active': openSubmenu === 'main-' + i,
-                      'menu-dropdown-badge-inactive': openSubmenu !== 'main-' + i
+                      'menu-dropdown-badge-active': openSubmenu === 'main-' + nav.id,
+                      'menu-dropdown-badge-inactive': openSubmenu !== 'main-' + nav.id
                     }"
                   >
                     new
@@ -125,7 +125,7 @@
                   (isMobileOpen$ | async)) {
                   <svg
                     [ngClass]="{
-                      'rotate-180 text-brand-500': openSubmenu === 'main-' + i
+                      'rotate-180 text-brand-500': openSubmenu === 'main-' + nav.id
                     }"
                     width="1em"
                     height="1em"
@@ -146,7 +146,7 @@
                 </button>
                 <div
                   class="overflow-hidden transition-all duration-300"
-                  [id]="'main-' + i"
+                  [id]="'main-' + nav.id"
                   [style.display]="
                     (isExpanded$ | async) || (isHovered$ | async) || (isMobileOpen$ | async) 
                       ? 'block' 
@@ -154,13 +154,13 @@
                   "
                   [ngStyle]="{
                     height:
-                      openSubmenu === 'main-' + i
-                        ? (subMenuHeights['main-' + i] || 0) + 'px'
+                      openSubmenu === 'main-' + nav.id
+                        ? (subMenuHeights['main-' + nav.id] || 0) + 'px'
                         : '0px'
                   }"
                 >
                   <ul class="mt-2 space-y-1 ml-9">
-                    @for (subItem of nav.subItems; track $index) {
+                    @for (subItem of nav.subItems; track subItem.path) {
                     <li>
                       <a
                         [routerLink]="subItem.path"
@@ -283,15 +283,15 @@
           </h2>
 
           <ul class="flex flex-col gap-1">
-            @for (nav of othersItems; track $index;let i = $index) {
+            @for (nav of othersItems; track nav.id) {
             <li>
               @if (nav.subItems) {
                 <button
-                  (click)="toggleSubmenu('others',i)"
+                  (click)="toggleSubmenu('others', nav.id)"
                   class="menu-item group cursor-pointer"
                   [ngClass]="{
-                     'menu-item-active': openSubmenu === 'others-' + i,
-                     'menu-item-inactive': openSubmenu !== 'others-' + i,
+                     'menu-item-active': openSubmenu === 'others-' + nav.id,
+                     'menu-item-inactive': openSubmenu !== 'others-' + nav.id,
                     'xl:justify-center': !(
                       (isExpanded$ | async) || (isHovered$ | async)
                     ),
@@ -302,8 +302,8 @@
                   <span
                     class="menu-item-icon-size"
                     [ngClass]="{
-                      'menu-item-icon-active': openSubmenu === 'others-' + i,
-                      'menu-item-icon-inactive': openSubmenu !== 'others-' + i,
+                      'menu-item-icon-active': openSubmenu === 'others-' + nav.id,
+                      'menu-item-icon-inactive': openSubmenu !== 'others-' + nav.id,
                     }"
                     [innerHTML]="nav.icon | safeHtml"
                   >
@@ -320,8 +320,8 @@
                   <span
                     class="ml-auto absolute right-10 menu-dropdown-badge"
                     [ngClass]="{
-                      'menu-dropdown-badge-active': openSubmenu === 'others-' + i,
-                      'menu-dropdown-badge-inactive': openSubmenu !== 'others-' + i
+                      'menu-dropdown-badge-active': openSubmenu === 'others-' + nav.id,
+                      'menu-dropdown-badge-inactive': openSubmenu !== 'others-' + nav.id
                     }"
                   >
                     new
@@ -331,7 +331,7 @@
                   (isMobileOpen$ | async)) {
                   <svg
                     [ngClass]="{
-                      'rotate-180 text-brand-500': openSubmenu === 'others-' + i
+                      'rotate-180 text-brand-500': openSubmenu === 'others-' + nav.id
                     }"
                     width="1em"
                     height="1em"
@@ -352,7 +352,7 @@
                 </button>
                 <div
                   class="overflow-hidden transition-all duration-300"
-                  [id]="'others-' + i"
+                  [id]="'others-' + nav.id"
                   [style.display]="
                     (isExpanded$ | async) || (isHovered$ | async) || (isMobileOpen$ | async) 
                       ? 'block' 
@@ -360,13 +360,13 @@
                   "
                   [ngStyle]="{
                     height:
-                      openSubmenu === 'others-' + i
-                        ? (subMenuHeights['others-' + i] || 0) + 'px'
+                      openSubmenu === 'others-' + nav.id
+                        ? (subMenuHeights['others-' + nav.id] || 0) + 'px'
                         : '0px'
                   }"
                 >
                   <ul class="mt-2 space-y-1 ml-9">
-                    @for (subItem of nav.subItems; track $index) {
+                    @for (subItem of nav.subItems; track subItem.path) {
                     <li>
                       <a
                         [routerLink]="subItem.path"

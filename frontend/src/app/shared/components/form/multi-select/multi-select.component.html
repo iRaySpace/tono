@@ -65,23 +65,56 @@
         </div>
       </div>
       @if (isOpen) {
+      <!-- `max-h-select` and `bg-primary/*` came with the template and are
+           defined nowhere: there is no `primary` colour in the theme and no
+           `max-h-select` utility, so a selected option looked exactly like an
+           unselected one and a long list ran off the screen. Brand tokens and a
+           real max height, plus a tick — colour alone is not an indicator. -->
       <div
-        class="absolute left-0 z-40 w-full overflow-y-auto bg-white rounded-lg shadow-sm top-full max-h-select dark:bg-gray-900"
+        class="absolute left-0 z-40 w-full max-h-60 overflow-y-auto bg-white rounded-lg shadow-sm top-full dark:bg-gray-900"
         (click)="$event.stopPropagation()"
       >
         <div class="flex flex-col">
           @for (option of options; track $index) {
           <div
-            class="hover:bg-primary/5 w-full cursor-pointer rounded-t border-b border-gray-200 dark:border-gray-800"
+            class="w-full cursor-pointer rounded-t border-b border-gray-200 hover:bg-brand-50 dark:border-gray-800 dark:hover:bg-brand-500/10"
             (click)="handleSelect(option.value)"
           >
             <div
-              class="relative flex w-full items-center p-2 pl-2"
-              [ngClass]="{ 'bg-primary/10': selectedOptions.includes(option.value) }"
+              class="relative flex w-full items-center justify-between p-2 pl-2"
+              [ngClass]="{
+                'bg-brand-50 dark:bg-brand-500/15': selectedOptions.includes(option.value)
+              }"
             >
-              <div class="mx-2 leading-6 text-gray-800 dark:text-white/90">
+              <div
+                class="mx-2 leading-6"
+                [ngClass]="
+                  selectedOptions.includes(option.value)
+                    ? 'font-medium text-brand-600 dark:text-brand-400'
+                    : 'text-gray-800 dark:text-white/90'
+                "
+              >
                 {{ option.text }}
               </div>
+              @if (selectedOptions.includes(option.value)) {
+                <svg
+                  data-selected-tick
+                  class="mr-2 text-brand-600 dark:text-brand-400"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3.5 8.5L6.5 11.5L12.5 5"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              }
             </div>
           </div>
           }
