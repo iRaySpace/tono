@@ -7,10 +7,15 @@ dashboard.
 This was written as a plan before the code and has been rewritten as built.
 Two things in the plan turned out to be wrong, and both are called out where
 they bite — the guard on `/verify-email` and the way the two 409s are told
-apart. A third thing was wrong in the *code* and only showed up against a live
-backend: `settled()` read the state through `toObservable`, which is a change
-detection pass behind the signal. See "`settled()` reads the signal, not the
-stream" below — it is the bug that made a successful 201 land back on the form.
+apart. Two more were wrong in the *code* and only showed up against a live
+backend:
+
+- `settled()` read the state through `toObservable`, a change detection pass
+  behind the signal. See "`settled()` reads the signal, not the stream" — the
+  bug that made a successful 201 land back on the form.
+- Every failed `GET /me` resolved to `unprovisioned`, so a **down backend sent
+  everyone to `/onboarding`**. See "What a *failed* `/me` means", which used to
+  argue for that behaviour and now explains why the argument was wrong.
 
 Sign-up ends at "check your inbox" ([features-sign-up.md](./features-sign-up.md)),
 sign-in is live ([features-sign-in.md](./features-sign-in.md)), and the
@@ -30,6 +35,7 @@ their own checks.
 | none | — | — | `anonymous` | `/signin` |
 | yes | no | — | `unverified` | `/verify-email` |
 | yes | yes | 401 | `unprovisioned` | `/onboarding` |
+| yes | yes | no answer / 5xx / anything else | `unreachable` | `/unavailable` |
 | yes | yes | 200 | `ready` | the dashboard |
 | yes | yes | 200, `profile.status = inactive` | `revoked` | `/signin?reason=revoked` |
 
@@ -51,14 +57,15 @@ about where a given person should have been sent instead.
 
 ### Reading "unprovisioned" off a 401
 
+**Only a 401 means `unprovisioned`.** It is the one answer that says something
+specific: a live Supabase session, a token that was just attached, and a 401
+from `/me` means the session is fine and the profile is missing. Every other
+failure is `unreachable` — see the next section for why that inversion matters.
+
 The backend returns `UNAUTHORIZED` / 401 for *both* "no profile yet" and
 "account is inactive" — same code, different message. `stateFromMeFailure()`
 does not branch on that message string, and shouldn't: rewording an error
 message is not supposed to change routing.
-
-The read is contextual instead: a 401 from `/me` while a live Supabase session
-exists and the token was just attached means the session is fine and the profile
-is missing → `unprovisioned`.
 
 It is wrong in one direction only — a deactivated staff member is read as
 `unprovisioned` and sent to the org-creation screen, where they get a 409.
@@ -73,13 +80,32 @@ codes land, and nothing else in the app changes when they do.
 ### What a *failed* `/me` means
 
 Not every failure is a 401. The store retries twice on anything transient
-(`status === 0` or `>= 500`) and then, having learned nothing, still settles on
-`unprovisioned`.
+(`status === 0` or `>= 500`) and then settles on **`unreachable`** — a session
+that is fine and a profile we know nothing about.
 
-That is a deliberate choice of the least-bad wrong answer, and it rests on
-`/onboarding` being the one screen that recovers from it on its own: someone who
-*does* have a school submits the form, gets a 409, and the 409 path re-asks
-`/me` and forwards them to the dashboard. Every other state would strand them.
+**This is the part of the original design that was wrong, and it is worth
+keeping the reasoning visible.** The first version answered `unprovisioned` for
+every failure, on the grounds that it was the least-bad wrong answer: someone
+who *does* have a school submits the org form, gets a 409, and the 409 path
+re-asks `/me` and forwards them to the dashboard. Self-correcting, so the wrong
+guess costs one form submission.
+
+The hole is exactly where the guess was needed. That recovery runs through
+`POST /organizations` — and when the API is unreachable, *that* call fails too.
+A down backend therefore took every signed-in person, told them they had no
+school, and parked them on a form that could not be submitted. The failure was
+invisible from the inside: no error, no wrong-looking state, two guards agreeing
+with each other about a value neither had any business trusting. The same shape
+as the `settled()` bug below.
+
+So the read is inverted. A 401 (or an explicit `NOT_PROVISIONED`) is the *only*
+thing that means "no school"; 0, 5xx, 403, 404 and anything unparseable all mean
+`unreachable`, and `/unavailable` says so. 403 changing sides is deliberate — a
+rejected token was never evidence of a missing profile either.
+
+`stateFromMeFailure` is exported for its spec: it is the whole routing decision
+for a failed `/me`, and it is worth testing without a Supabase client in the
+way. See `core/auth/session.store.spec.ts`.
 
 ## `core/`
 
@@ -94,7 +120,7 @@ src/app/core/
   http/api.types.ts           DataEnvelope<T>, ListEnvelope<T>, ApiError, ApiIssue
   http/unwrap.ts              unwrapData() / unwrapList() operators
   guards/destinations.ts      state -> UrlTree; the last column of the table above
-  guards/auth.guard.ts        requires a session
+  guards/auth.guard.ts        requires a session that resolved
   guards/app.guard.ts         requires `ready`
   guards/onboarding.guard.ts  requires `unprovisioned`
   guards/guest.guard.ts       /signin + /signup; forwards anyone mid-flow
@@ -139,7 +165,7 @@ Root-provided, signal-based, the single source of truth:
 ```ts
 session()        // Supabase Session | null
 me()             // Me | null
-state()          // 'loading' | 'anonymous' | 'unverified' | 'unprovisioned' | 'ready' | 'revoked'
+state()          // 'loading' | 'anonymous' | 'unverified' | 'unprovisioned' | 'ready' | 'revoked' | 'unreachable'
 organization()   // me()?.organization ?? null
 isSuspended()    // organization()?.status === 'suspended'
 settled()        // Observable<SessionState>, first non-'loading' value (sync read first)
@@ -235,6 +261,10 @@ src/app/features/onboarding/
     components/organization-form/      the form
   services/onboarding.service.ts       POST /organizations, then refreshMe()
   onboarding.types.ts                  CreateOrganizationInput, Organization
+
+src/app/features/unavailable/
+  unavailable.routes.ts                one lazy entry point
+  unavailable.page.ts / .html          "we can't reach the server" + retry
 ```
 
 Both lazy, both outside `AppLayoutComponent` — a sidebar full of links to a
@@ -246,6 +276,7 @@ top-level paths and only one of them wants `OnboardingService` provided.
 | --- | --- | --- |
 | `/verify-email` | none | holding screen + resend |
 | `/onboarding` | `authGuard` + `onboardingGuard` | create the school |
+| `/unavailable` | none | wait out a backend we can't reach |
 
 ### `/verify-email` has no guard — the plan was wrong
 
@@ -369,6 +400,10 @@ school" leaves the account `ready`. Same signal the backend actually changed,
 no string matching, and it self-corrects if the 401 heuristic above sent a
 provisioned person here by mistake.
 
+The recheck has a third answer. If it comes back `unreachable` it told us
+nothing, and the form says so — a retryable banner, not "that name is taken" on
+the one field the person cannot fix by changing it.
+
 The 409-is-success case matters more than it looks: it's what a double-submit
 and a stale tab both produce, and treating it as an error strands someone whose
 school already exists.
@@ -388,6 +423,34 @@ also has to *read* the refreshed value, which is the `settled()` fix above. If
 this screen ever appears to swallow a successful 201 again, check what the guard
 observed before suspecting the POST.
 
+### `/unavailable` — the backend is down
+
+Unguarded for a structural reason, not a convenience one: `destinationFor()`
+sends an `unreachable` session *here*, so a guard on this route would consult
+the same table and be told "here" — a loop. The page reads `state()` itself and
+forwards through `destinationFor()` the moment it is anything else. Same shape
+as `/verify-email`, different reason.
+
+**It polls nothing.** A timer means firing requests at a host that is already
+failing, on behalf of someone who may have walked away. The button is the retry,
+and `refreshMe()` behind it re-runs the store's own two retries. On success the
+effect does the navigating, so there is never a second opinion about where the
+person goes.
+
+A retry that comes back `unreachable` again needs its own flag (`stillDown`):
+the state signal did not change, so nothing else on the page would show that the
+click did anything.
+
+The **sign-out button is not decoration**. `guestGuard` forwards an
+`unreachable` session off `/signin` and back to this screen, so without it there
+is no way off. Supabase's sign-out never touches our API, so it works while our
+API does not. Any future "let them out" requirement belongs on this button, not
+in a guard exception — the guards are a table, and carving a hole in one for a
+screen is how the table stops being one.
+
+The copy is "we can't reach the server", not "maintenance": we do not know the
+outage is planned, and most of the time it is not.
+
 ## Guarding the rest of the app
 
 `app.routes.ts` was entirely open — the dashboard rendered for anyone.
@@ -396,6 +459,12 @@ deliberately not a rewrite:
 
 - `AppLayoutComponent`'s route got `canActivate: [authGuard, appGuard]`. One
   line, covers every child.
+- `authGuard` lists what it **admits** (`unverified`, `unprovisioned`, `ready`)
+  rather than what it turns away. It used to read "anything that isn't
+  `anonymous` or `revoked`", which silently admitted `unreachable` the moment
+  that state existed — a session that cannot be resolved is still a session.
+  The other three guards were already written as positive lists and needed no
+  change; `guards.spec.ts` pins all four against every state.
 - `/signin` and `/signup` got `guestGuard`, which forwards anyone mid-flow to
   where they left off. `revoked` is allowed through: `/signin` is where the
   "this account has been deactivated" message renders, so bouncing it away would
@@ -434,8 +503,34 @@ by looking at `/onboarding`, not by reading it.
 
 The happy path has since been exercised against a running backend, which is what
 surfaced the `settled()` staleness: `POST /organizations` answered 201 and the
-app stayed on the form. Still verified by construction only: both 409 branches,
-the 400 mapping, `revoked`, and the suspension banner.
+app stayed on the form.
+
+## The `unreachable` pass
+
+Added after a real outage routed a signed-in person to `/onboarding`:
+
+1. `unreachable` joined `SessionState`; `stateFromMeFailure()` inverted so only
+   a 401 reads as `unprovisioned`.
+2. `destinationFor()` gained the row; `/unavailable` gained the screen.
+3. `authGuard` rewritten as a positive list — the only guard that leaked.
+4. The 409 recheck in `organization-form` grew its third branch.
+
+It also brought the **first specs in the repo** (karma and jasmine were
+configured and had never run):
+
+```
+core/auth/session.store.spec.ts        stateFromMeFailure, every failure shape
+core/guards/destinations.spec.ts       every state -> its URL
+core/guards/guards.spec.ts             all four guards x every state
+features/.../organization-form.spec.ts the 409 fork, including the third answer
+```
+
+`npx ng test --watch=false --browsers=ChromeHeadless`, with `CHROME_BIN` pointed
+at a local Chrome. The `authGuard` leak was found by that suite, not by reading.
+
+Verified against a live backend by hand: down backend lands on `/unavailable`,
+retry after restart reaches the dashboard. Still verified by construction only:
+both 409 branches, the 400 mapping, `revoked`, and the suspension banner.
 
 ## Open questions
 

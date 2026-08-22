@@ -18,6 +18,10 @@ export function destinationFor(
       return router.createUrlTree(['/onboarding']);
     case 'unverified':
       return router.createUrlTree(['/verify-email']);
+    case 'unreachable':
+      // No `returnUrl`: the screen re-asks `/me` and forwards on whatever comes
+      // back, so a second opinion about the destination would only fight it.
+      return router.createUrlTree(['/unavailable']);
     case 'revoked':
       // The sign-in screen reads `reason` and explains why they were sent back;
       // without it a deactivated person just sees a login form that "worked"

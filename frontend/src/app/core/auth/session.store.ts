@@ -22,7 +22,14 @@ export type SessionState =
   /** Confirmed address, no profile. A **normal** state, not an error. */
   | 'unprovisioned'
   | 'ready'
-  | 'revoked';
+  | 'revoked'
+  /**
+   * The session is fine and `GET /me` taught us nothing — the API is down,
+   * unreachable, or answering something we cannot read. Distinct from
+   * `unprovisioned` on purpose: filing it there sent people to `/onboarding`,
+   * a form whose own `POST` was failing for the same reason.
+   */
+  | 'unreachable';
 
 /**
  * The single source of truth for who is signed in and what they may reach.
@@ -191,22 +198,35 @@ function identityOf(session: Session | null): string | null {
 }
 
 /**
- * Reading "unprovisioned" off a failed `/me`.
+ * Reading a state off a failed `/me`.
  *
- * The backend answers 401 `UNAUTHORIZED` for *both* "no profile yet" and
- * "account is inactive" — same code, different message. Branching on the
- * message string would break the moment someone rewords it, so this does not.
+ * **Only a 401 means `unprovisioned`.** A live Supabase session plus a 401 is
+ * the one combination that says something specific: the token is good and the
+ * profile is missing. Every other failure — no response at all, a 5xx, a 403,
+ * anything unparseable — taught us nothing about the profile, and `unreachable`
+ * says exactly that.
  *
- * That makes the read a heuristic, and it is wrong in exactly one direction: a
- * deactivated staff member is treated as unprovisioned and sent to the
- * org-creation screen, where they get a 409. Ugly, not dangerous.
+ * This used to answer `unprovisioned` for all of them, on the theory that
+ * `/onboarding` recovers from a wrong guess by itself: submit, get a 409,
+ * re-ask `/me`, move on. That reasoning has a hole precisely where it was
+ * needed. When the API is unreachable, `POST /organizations` fails too, so a
+ * down backend put every signed-in person on the create-your-school form with
+ * no way forward.
+ *
+ * The 401 read is still a heuristic — the backend answers `UNAUTHORIZED` for
+ * both "no profile yet" and "account is inactive", and branching on the message
+ * string would break the moment someone rewords it. It is wrong in one
+ * direction: a deactivated staff member is read as unprovisioned and sent to
+ * the org-creation screen, where they get a 409. Ugly, not dangerous.
  *
  * Ask the backend for distinct codes (`NOT_PROVISIONED`, `ACCOUNT_INACTIVE`)
- * and this stops being a guess — add the cases below and change nothing else in
- * the app.
+ * and even that stops being a guess — the cases below are already here.
+ *
+ * Exported for its spec: this function is the whole routing decision for a
+ * failed `/me`, and it is worth testing without a Supabase client in the way.
  */
-function stateFromMeFailure(error: unknown): SessionState {
-  if (!(error instanceof ApiError)) return 'unprovisioned';
+export function stateFromMeFailure(error: unknown): SessionState {
+  if (!(error instanceof ApiError)) return 'unreachable';
 
   switch (error.code) {
     case 'NOT_PROVISIONED':
@@ -217,13 +237,7 @@ function stateFromMeFailure(error: unknown): SessionState {
       break;
   }
 
-  // A live session plus a 401 from `/me` means the token is fine and the
-  // profile is missing. A 403 would mean the token was rejected outright.
   if (error.status === 401) return 'unprovisioned';
 
-  // Nothing was learned — the API is unreachable or broken, after retries.
-  // Still `unprovisioned`, because `/onboarding` is the one screen that
-  // recovers on its own from a wrong guess here: submitting returns 409 for
-  // someone who does have a school, and that path re-asks `/me` and moves on.
-  return 'unprovisioned';
+  return 'unreachable';
 }

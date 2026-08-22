@@ -11,7 +11,6 @@ import { destinationFor } from './destinations';
 export const appGuard: CanActivateFn = (_route, routerState) => {
   const store = inject(SessionStore);
   const router = inject(Router);
-
   return store.settled().pipe(
     map((state) =>
       state === 'ready' ? true : destinationFor(router, state, routerState.url),

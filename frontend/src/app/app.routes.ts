@@ -138,6 +138,14 @@ export const routes: Routes = [
         (m) => m.ONBOARDING_ROUTES,
       ),
   },
+  // where a signed-in person waits out a backend they cannot reach
+  {
+    path: 'unavailable',
+    loadChildren: () =>
+      import('./features/unavailable/unavailable.routes').then(
+        (m) => m.UNAVAILABLE_ROUTES,
+      ),
+  },
   // error pages
   {
     path:'**',

@@ -163,6 +163,16 @@ export class OrganizationFormComponent {
           return;
         }
 
+        if (state === 'unreachable') {
+          // The recheck is the only thing that tells the two 409s apart, and it
+          // came back knowing nothing. Blaming the name would be a guess
+          // presented as a fact, on the one field they cannot fix by retrying.
+          this.errorMessage =
+            'We could not reach the server to check. Please try again.';
+          this.retryable = true;
+          return;
+        }
+
         this.serverErrors = {
           name: 'That name is taken. Try a variation.',
         };

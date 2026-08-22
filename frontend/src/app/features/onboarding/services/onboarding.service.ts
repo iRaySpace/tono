@@ -41,6 +41,10 @@ export class OnboardingService {
    * to tell "you already have a school" apart from "that name is taken" without
    * matching on an error message: both are `CONFLICT`, but only the first one
    * leaves the caller `ready`.
+   *
+   * It can also answer `unreachable`, which is neither — the caller has to
+   * treat that as "we still don't know" rather than folding it into the
+   * name-is-taken branch.
    */
   recheckSession(): Observable<SessionState> {
     return from(this.session.refreshMe());
