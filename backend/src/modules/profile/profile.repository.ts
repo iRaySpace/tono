@@ -356,6 +356,38 @@ export async function updateProfile(
   return (data as Profile | null) ?? null;
 }
 
+/** What `PATCH /me` may touch — no `role`, no `status`, no `email`. */
+export type OwnProfilePatch = Partial<
+  Pick<Profile, 'first_name' | 'middle_name' | 'last_name' | 'phone_no'>
+>;
+
+/**
+ * The self-service patch behind `PATCH /me`.
+ *
+ * Scoped by id alone rather than by organization, because a platform admin has
+ * no organization to scope by and the id here is always the caller's own — it
+ * comes from the verified token, never from a path parameter. `OwnProfilePatch`
+ * is what keeps that safe: authority columns aren't in the type, so no caller
+ * can widen this into an unscoped role change.
+ */
+export async function updateOwnProfile(
+  userId: string,
+  patch: OwnProfilePatch,
+): Promise<Profile | null> {
+  const { data, error } = await db
+    .from('profiles')
+    .update(patch)
+    .eq('id', userId)
+    .select(PROFILE_COLUMNS)
+    .maybeSingle();
+
+  if (error) {
+    throw translateDbError(error, { conflict: 'A profile with these details exists' });
+  }
+
+  return (data as Profile | null) ?? null;
+}
+
 /**
  * Replaces a profile's branch set wholesale — the operation behind
  * `PUT /profiles/:id/branches`. A checkbox list submits the complete selection,

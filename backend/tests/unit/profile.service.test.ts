@@ -182,6 +182,78 @@ describe('inviteProfile', () => {
   });
 });
 
+describe('updateMe', () => {
+  const auth = {
+    userId: PROFILE,
+    email: 'liza@melody.ph',
+    role: 'staff' as const,
+    organizationId: ORG,
+    organizationStatus: 'active' as const,
+    profileStatus: 'active' as const,
+    branchIds: [BRANCH],
+  };
+
+  it('patches the caller’s own row and normalizes the phone number', async () => {
+    vi.mocked(repository.updateOwnProfile).mockResolvedValue(staffProfile);
+
+    const result = await service.updateMe(auth, {
+      first_name: 'Elizabeth',
+      phone_no: '0917 123 4567',
+    });
+
+    expect(repository.updateOwnProfile).toHaveBeenCalledWith(PROFILE, {
+      first_name: 'Elizabeth',
+      phone_no: '+639171234567',
+    });
+    expect(result.profile.branch_ids).toEqual([BRANCH]);
+    expect(result.organization?.id).toBe(ORG);
+  });
+
+  it('never touches authority, so the profile cache stays valid', async () => {
+    // Nothing updateMeSchema accepts appears in AuthContext; an invalidation
+    // here would be dropping a cache entry for a field it doesn't hold.
+    vi.mocked(repository.updateOwnProfile).mockResolvedValue(staffProfile);
+
+    await service.updateMe(auth, { last_name: 'Santos-Reyes' });
+
+    expect(cache.invalidateProfile).not.toHaveBeenCalled();
+  });
+
+  it('clears middle_name when sent empty', async () => {
+    vi.mocked(repository.updateOwnProfile).mockResolvedValue(staffProfile);
+
+    await service.updateMe(auth, { middle_name: null });
+
+    expect(repository.updateOwnProfile).toHaveBeenCalledWith(PROFILE, {
+      middle_name: null,
+    });
+  });
+
+  it('throws 404 when the profile is gone', async () => {
+    vi.mocked(repository.updateOwnProfile).mockResolvedValue(null);
+
+    await expect(service.updateMe(auth, { first_name: 'Elizabeth' })).rejects.toThrow(
+      NotFoundError,
+    );
+  });
+
+  it('skips the organization lookup for a platform admin', async () => {
+    vi.mocked(repository.updateOwnProfile).mockResolvedValue({
+      ...staffProfile,
+      organization_id: null,
+      role: 'platform_admin',
+    });
+
+    const result = await service.updateMe(
+      { ...auth, role: 'platform_admin', organizationId: null },
+      { first_name: 'Ray' },
+    );
+
+    expect(organizationRepository.findOrganizationById).not.toHaveBeenCalled();
+    expect(result.organization).toBeNull();
+  });
+});
+
 describe('replaceBranches', () => {
   it('invalidates the cached profile so the change is immediate', async () => {
     // Branch reassignment changes what someone can see. Waiting out a TTL here

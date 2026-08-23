@@ -2,6 +2,7 @@ import {
   inviteProfileSchema,
   profileQuerySchema,
   replaceBranchesSchema,
+  updateMeSchema,
   updateProfileSchema,
 } from '../../modules/profile/profile.schema.js';
 import { uuidParam } from '../../common/schema.js';
@@ -21,6 +22,29 @@ registry.registerPath({
   responses: {
     200: data('The caller’s profile and organization.', Me),
     ...errors(401, 404),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/v1/me',
+  tags: ['Me'],
+  summary: 'Update the caller’s own contact details',
+  description:
+    'The one write open to every authenticated role. The body carries no id — ' +
+    'the row updated is always the token’s own — and no `role`, `status` or ' +
+    '`email`: self-promotion and self-deactivation are what the admin gate on ' +
+    '`/profiles` exists to prevent, and the contact email is an admin’s to ' +
+    'manage. Returns the same payload as `GET /api/v1/me`.',
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateMeSchema } },
+    },
+  },
+  responses: {
+    200: data('The caller’s updated profile and organization.', Me),
+    ...errors(400, 401, 404),
   },
 });
 

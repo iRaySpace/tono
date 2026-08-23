@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { asAdmin, asStaff, resetIdentities } from '../helpers/auth.js';
+import { asAdmin, asPlatformAdmin, asStaff, resetIdentities } from '../helpers/auth.js';
 
 vi.mock('../../src/modules/branch/branch.repository.js');
 vi.mock('../../src/modules/organization/organization.repository.js');
@@ -71,6 +71,79 @@ describe('GET /api/v1/me', () => {
 
   it('returns 401 without a token', async () => {
     const response = await request(app).get('/api/v1/me');
+
+    expect(response.status).toBe(401);
+  });
+});
+
+describe('PATCH /api/v1/me', () => {
+  it('lets staff edit their own contact details', async () => {
+    // The one write that isn't behind requireAdmin — and the row it touches is
+    // the token's own, never a path parameter.
+    vi.mocked(profileRepo.updateOwnProfile).mockResolvedValue({
+      ...profile,
+      first_name: 'Elizabeth',
+      phone_no: '+639171234567',
+    });
+
+    const response = await request(app)
+      .patch('/api/v1/me')
+      .set(asStaff(ORG, [BRANCH], { userId: PROFILE }))
+      .send({ first_name: 'Elizabeth', phone_no: '0917 123 4567' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.profile.first_name).toBe('Elizabeth');
+    expect(response.body.data.profile.branch_ids).toEqual([BRANCH]);
+    expect(vi.mocked(profileRepo.updateOwnProfile).mock.calls[0]).toEqual([
+      PROFILE,
+      // Typed local, stored E.164 — expanded with the org's dialing code.
+      { first_name: 'Elizabeth', phone_no: '+639171234567' },
+    ]);
+  });
+
+  it('refuses role, status and email', async () => {
+    for (const body of [{ role: 'admin' }, { status: 'inactive' }, { email: 'x@y.ph' }]) {
+      const response = await request(app)
+        .patch('/api/v1/me')
+        .set(asStaff(ORG, [BRANCH], { userId: PROFILE }))
+        .send(body);
+
+      expect(response.status).toBe(400);
+    }
+
+    expect(profileRepo.updateOwnProfile).not.toHaveBeenCalled();
+  });
+
+  it('rejects an empty body', async () => {
+    const response = await request(app)
+      .patch('/api/v1/me')
+      .set(asStaff(ORG, [BRANCH], { userId: PROFILE }))
+      .send({});
+
+    expect(response.status).toBe(400);
+  });
+
+  it('works for a platform admin, who has no organization', async () => {
+    const userId = randomUUID();
+    vi.mocked(profileRepo.updateOwnProfile).mockResolvedValue({
+      ...profile,
+      id: userId,
+      organization_id: null,
+      role: 'platform_admin',
+      first_name: 'Ray',
+    });
+
+    const response = await request(app)
+      .patch('/api/v1/me')
+      .set(asPlatformAdmin({ userId }))
+      .send({ first_name: 'Ray' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.organization).toBeNull();
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await request(app).patch('/api/v1/me').send({ first_name: 'Liza' });
 
     expect(response.status).toBe(401);
   });

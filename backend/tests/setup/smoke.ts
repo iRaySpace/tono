@@ -31,6 +31,7 @@ vi.mock('../../src/modules/profile/profile.repository.js', () => ({
   inviteAuthUser: vi.fn(async () => ({ userId: 'invited', alreadyExisted: false })),
   provisionStaffProfile: vi.fn(async () => null),
   updateProfile: vi.fn(async () => null),
+  updateOwnProfile: vi.fn(async () => null),
   replaceProfileBranches: vi.fn(async () => undefined),
   countProfilesAtBranch: vi.fn(async () => 0),
 }));

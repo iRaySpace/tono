@@ -30,3 +30,23 @@ export type ProfileListFilters = {
   role?: Role | null;
   status?: ProfileStatus | null;
 };
+
+/** The organization fields `/me` reports, and nothing more. */
+export type MeOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  timezone: string;
+  currency: string;
+  locale: string;
+};
+
+/**
+ * The `/me` payload, shared by `GET` and `PATCH` so the frontend can swap its
+ * whole cached identity for the response of either.
+ */
+export type Me = {
+  profile: ProfileWithBranches;
+  organization: MeOrganization | null;
+};

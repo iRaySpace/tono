@@ -23,6 +23,7 @@ in this file is a mistake on every route at once.
 | Method | Path | Gate |
 | --- | --- | --- |
 | GET | `/api/v1/me` | any authenticated role, **including `platform_admin`** |
+| PATCH | `/api/v1/me` | any authenticated role, **including `platform_admin`** |
 | GET | `/api/v1/profiles` | `requireAdmin` |
 | POST | `/api/v1/profiles/invite` | `requireAdmin` |
 | PATCH | `/api/v1/profiles/:id` | `requireAdmin` |
@@ -30,10 +31,35 @@ in this file is a mistake on every route at once.
 | DELETE | `/api/v1/profiles/:id` | `requireAdmin` |
 
 `meRouter` is separate precisely so `/me` escapes the `profileRouter.use(requireAdmin)`
-gate. It also takes `req.auth` directly instead of `fromAuth(req)` — a platform
-admin has no `TenantContext`, and `fromAuth` would throw for them.
+gate. Both its routes take `req.auth` directly instead of `fromAuth(req)` — a
+platform admin has no `TenantContext`, and `fromAuth` would throw for them.
 
-Staff can read themselves through `/me` and nothing else here.
+Staff can read themselves through `/me`, edit their own contact details through
+`PATCH /me`, and do nothing else here.
+
+## PATCH /me
+
+The only write open to every role, so what it *omits* is the design:
+
+- `updateMeSchema` is a separate schema, not a subset of `updateProfileSchema`.
+  It has no `role` and no `status` — self-promotion and self-deactivation are
+  exactly what the admin gate exists to prevent — and no `email`, because the
+  contact address is an admin's to manage.
+- `repository.updateOwnProfile` is scoped by **id alone**, not by organization:
+  a platform admin has no organization to scope by. What makes that safe is
+  `OwnProfilePatch`, which doesn't contain the authority columns, so no future
+  caller can widen an id-only update into an unscoped role change.
+- The id is never a path parameter. It comes from the verified token, so
+  "someone else's row" isn't a request this route can express.
+- **No cache invalidation**, deliberately: nothing this route writes appears in
+  `AuthContext`, so there is no stale authority to drop.
+
+`GET /me` and `PATCH /me` return the same `Me` payload, built by one `toMe`
+helper, so the frontend can swap its whole cached identity for either response.
+
+A platform admin's phone number has to be written in E.164: `normalizePhone`
+expands a local number using the organization's `default_country`, and they have
+no organization.
 
 ## The auth path
 
@@ -143,7 +169,14 @@ admin-only.
   route** — it's used internally by update/replace/deactivate as the scoped read
   that turns another org's id into a 404.
 - `Profile.email` is a *contact* address. It starts equal to the login address
-  but is ours to change; the login credential lives in `auth.users`.
+  but is ours to change; the login credential lives in `auth.users`. Locking it
+  once the address is verified is [deferred](./deferred.md).
+- Nothing stops an admin from editing **their own** row through
+  `PATCH /profiles/:id` — the route is admin-gated, not other-gated. With a
+  second admin present, `assertNotLastAdmin` lets them demote themselves to
+  `staff`, and `updateProfile` doesn't check branches, so the result is a staff
+  profile assigned nowhere. Self-deactivation via `DELETE /profiles/:id` is
+  reachable the same way.
 - `Profile.organization_id` is nullable, and null only for `platform_admin`.
 - `profileQuerySchema` accepts `ALL_ROLES` (including `platform_admin`) as a
   filter, while `inviteProfileSchema` / `updateProfileSchema` accept only
@@ -156,3 +189,4 @@ admin-only.
 - [modules-organization.md](./modules-organization.md) — signup writes the first admin
 - [modules-branch.md](./modules-branch.md) — `assertBranchesExist`
 - [tables.md](./tables.md)
+- [deferred.md](./deferred.md) — the email-lock rule this module doesn't enforce

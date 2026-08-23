@@ -55,6 +55,29 @@ export const updateProfileSchema = z
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 /**
+ * `PATCH /me` — what anyone may change about *themselves*.
+ *
+ * Deliberately a separate schema rather than a subset of `updateProfileSchema`:
+ * this one is reachable without `requireAdmin`, so the fields it omits are the
+ * point. `email` is left out because the contact address is what an admin
+ * manages and the login credential lives in `auth.users`; `role` and `status`
+ * are left out because self-promotion and self-deactivation are exactly what
+ * the admin gate exists to prevent.
+ */
+export const updateMeSchema = z
+  .object({
+    first_name: text(80),
+    middle_name: optionalText(80),
+    last_name: text(80),
+    phone_no: phoneNo.nullish(),
+  })
+  .partial()
+  .strict()
+  .refine(atLeastOneKey, { message: AT_LEAST_ONE_KEY_MESSAGE });
+
+export type UpdateMeInput = z.infer<typeof updateMeSchema>;
+
+/**
  * `PUT`, not `PATCH`: replacing the whole set *is* the operation. A checkbox
  * list submits the complete selection, and diffing it server-side is simpler
  * and less racy than having the client emit add/remove calls.

@@ -9,32 +9,69 @@ import { assertBranchesExist, dialingCode } from '../branch/branch.service.js';
 import type {
   InviteProfileInput,
   ReplaceBranchesInput,
+  UpdateMeInput,
   UpdateProfileInput,
 } from './profile.schema.js';
-import type { ProfileListFilters, ProfileWithBranches } from './profile.types.js';
+import type {
+  Me,
+  Profile,
+  ProfileListFilters,
+  ProfileWithBranches,
+} from './profile.types.js';
 import * as repository from './profile.repository.js';
 
 /** `GET /me` — identity, role, org, and branches in one call. */
-export async function getMe(auth: AuthContext): Promise<{
-  profile: ProfileWithBranches;
-  organization: {
-    id: string;
-    name: string;
-    slug: string;
-    status: string;
-    timezone: string;
-    currency: string;
-    locale: string;
-  } | null;
-}> {
+export async function getMe(auth: AuthContext): Promise<Me> {
   const profile = await repository.findAnyProfileById(auth.userId);
 
   if (!profile) {
     throw new NotFoundError('Profile not found');
   }
 
+  return toMe(profile);
+}
+
+/**
+ * `PATCH /me` — the one write anyone may make without `requireAdmin`.
+ *
+ * Only contact details: `updateMeSchema` has no `role`, `status` or `email`, so
+ * nothing here can change the caller's own authority and the cached
+ * `AuthContext` stays correct without an invalidation.
+ */
+export async function updateMe(auth: AuthContext, input: UpdateMeInput): Promise<Me> {
+  const patch: repository.OwnProfilePatch = {};
+
+  if (input.first_name !== undefined) patch.first_name = input.first_name;
+  if (input.middle_name !== undefined) patch.middle_name = input.middle_name ?? null;
+  if (input.last_name !== undefined) patch.last_name = input.last_name;
+  if (input.phone_no !== undefined) {
+    // A platform admin has no organization, so a local number has no dialing
+    // code to expand against and normalizePhone rejects it — write it in E.164.
+    const organization = auth.organizationId
+      ? await findOrganizationById(auth.organizationId)
+      : null;
+
+    patch.phone_no = normalizePhone(
+      input.phone_no,
+      dialingCode(organization?.default_country),
+    );
+  }
+
+  const updated = await repository.updateOwnProfile(auth.userId, patch);
+
+  if (!updated) {
+    throw new NotFoundError('Profile not found');
+  }
+
+  return toMe(updated);
+}
+
+/** The `/me` payload, built the same way for both the read and the write. */
+async function toMe(profile: Profile): Promise<Me> {
   const branchIds =
-    profile.role === ROLES.STAFF ? await repository.findBranchIdsForProfile(auth.userId) : [];
+    profile.role === ROLES.STAFF
+      ? await repository.findBranchIdsForProfile(profile.id)
+      : [];
 
   const organization = profile.organization_id
     ? await findOrganizationById(profile.organization_id)
