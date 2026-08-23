@@ -1,0 +1,110 @@
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[700px] overflow-y-auto"
+>
+  <div class="relative w-full p-4 bg-white no-scrollbar rounded-3xl dark:bg-gray-900 lg:p-11">
+    <div class="px-2 pr-14">
+      <h4 class="mb-2 text-2xl font-semibold text-gray-800 dark:text-white/90">
+        Edit your details
+      </h4>
+      <p class="mb-6 text-sm text-gray-500 dark:text-gray-400 lg:mb-7">
+        Your name and phone number. Role, status and email are changed by an
+        admin — see below.
+      </p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col">
+      <div class="px-2">
+        @if (errorMessage) {
+          <div class="p-3 mb-5 text-sm rounded-lg bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400">
+            {{ errorMessage }}
+            @if (retryable) {
+              <span class="block mt-1 text-xs">You can try saving again.</span>
+            }
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2">
+          <div>
+            <app-label for="me_first_name">First name</app-label>
+            <app-input-field
+              id="me_first_name"
+              formControlName="first_name"
+              placeholder="Maria"
+              [error]="showError('first_name')"
+              [hint]="errorFor('first_name')"
+              (valueChange)="clearServerError('first_name')"
+            />
+          </div>
+
+          <div>
+            <app-label for="me_middle_name">Middle name</app-label>
+            <app-input-field
+              id="me_middle_name"
+              formControlName="middle_name"
+              placeholder="Santos"
+              [error]="showError('middle_name')"
+              [hint]="errorFor('middle_name')"
+              (valueChange)="clearServerError('middle_name')"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-label for="me_last_name">Last name</app-label>
+            <app-input-field
+              id="me_last_name"
+              formControlName="last_name"
+              placeholder="Cruz"
+              [error]="showError('last_name')"
+              [hint]="errorFor('last_name')"
+              (valueChange)="clearServerError('last_name')"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <app-label for="me_phone_no">Phone number</app-label>
+            <app-input-field
+              id="me_phone_no"
+              formControlName="phone_no"
+              placeholder="0917 123 4567"
+              [error]="showError('phone_no')"
+              [hint]="errorFor('phone_no')"
+              (valueChange)="clearServerError('phone_no')"
+            />
+          </div>
+
+          <!-- Disabled, not hidden. It is worth seeing which address is on
+               file; it is not something this endpoint can change. -->
+          <div class="lg:col-span-2">
+            <app-label for="me_email">Email</app-label>
+            <app-input-field
+              id="me_email"
+              type="email"
+              formControlName="email"
+              hint="Your contact address. Only an admin can change it, and it is not how you sign in."
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 px-2 mt-6 lg:justify-end">
+        <button
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="submitting"
+          class="flex w-full justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] sm:w-auto"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="!canSave"
+          class="flex w-full justify-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 disabled:bg-brand-300 sm:w-auto"
+        >
+          {{ submitting ? 'Saving…' : 'Save changes' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</app-modal>

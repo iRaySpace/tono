@@ -1,0 +1,21 @@
+<app-page-breadcrumb pageTitle="Account Settings" />
+
+<div class="space-y-8">
+  <app-account-identity-card
+    [profile]="profile()"
+    [loginEmail]="loginEmail()"
+    [organizationName]="organization()?.name ?? null"
+    (edit)="editing.set(true)"
+  />
+
+  <app-account-info-card [profile]="profile()" />
+
+  <app-account-org-card [organization]="organization()" />
+</div>
+
+<app-account-form-modal
+  [isOpen]="editing()"
+  [profile]="profile()"
+  (saved)="onSaved($event)"
+  (cancelled)="editing.set(false)"
+/>

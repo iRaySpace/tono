@@ -1,0 +1,60 @@
+<div class="p-5 border border-gray-200 rounded-2xl dark:border-gray-800 lg:p-6">
+  <h4 class="mb-6 text-lg font-semibold text-gray-800 dark:text-white/90">
+    Personal Information
+  </h4>
+
+  @if (profile; as row) {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-7 2xl:gap-x-32">
+      <div>
+        <p class="mb-2 text-xs leading-normal text-gray-500 dark:text-gray-400">
+          First name
+        </p>
+        <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+          {{ show(row.first_name) }}
+        </p>
+      </div>
+
+      <div>
+        <p class="mb-2 text-xs leading-normal text-gray-500 dark:text-gray-400">
+          Middle name
+        </p>
+        <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+          {{ show(row.middle_name) }}
+        </p>
+      </div>
+
+      <div>
+        <p class="mb-2 text-xs leading-normal text-gray-500 dark:text-gray-400">
+          Last name
+        </p>
+        <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+          {{ show(row.last_name) }}
+        </p>
+      </div>
+
+      <div>
+        <p class="mb-2 text-xs leading-normal text-gray-500 dark:text-gray-400">
+          Phone number
+        </p>
+        <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+          {{ show(row.phone_no) }}
+        </p>
+      </div>
+
+      <div class="lg:col-span-2">
+        <p class="mb-2 text-xs leading-normal text-gray-500 dark:text-gray-400">
+          Email address
+        </p>
+        <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+          {{ show(row.email) }}
+        </p>
+        <!-- Not the sign-in credential: that lives in Supabase auth, and moving
+             it is not something this screen or `PATCH /me` can do. -->
+        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+          Contact address. It is not how you sign in, and only an admin can
+          change it.
+        </p>
+      </div>
+    </div>
+  }
+</div>

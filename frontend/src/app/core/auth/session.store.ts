@@ -144,6 +144,27 @@ export class SessionStore {
     return this.apply(data.session, { force: true });
   }
 
+  /**
+   * Swaps the cached identity for one we already hold.
+   *
+   * **For the `PATCH /me` response, and nothing else.** That endpoint returns
+   * the same `Me` payload `GET /me` does — the server builds both with one
+   * `toMe` helper — so following a successful write with `refreshMe()` would be
+   * a second round trip for a body already in hand.
+   *
+   * It deliberately touches **only** `_me`. Leaving `_state` alone is correct
+   * rather than lazy: `updateMeSchema` carries no `role` and no `status`, so
+   * nothing this endpoint can write moves the state that was already resolved,
+   * and re-deriving it would mean guessing at a value we know has not changed.
+   * `resolvedFrom` and `pending` are untouched for the same reason — the
+   * *session* did not change, only four columns on the row it points at.
+   *
+   * Anything that could change authority must still go through `refreshMe()`.
+   */
+  applyMe(me: Me): void {
+    this._me.set(me);
+  }
+
   private async apply(
     session: Session | null,
     { force = false }: { force?: boolean } = {},

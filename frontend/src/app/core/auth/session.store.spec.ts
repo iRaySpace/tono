@@ -1,5 +1,17 @@
+import { TestBed } from '@angular/core/testing';
+import { Session } from '@supabase/supabase-js';
+import { of } from 'rxjs';
 import { ApiError } from '../http/api.types';
-import { isAdminRole, needsPasswordOf, stateFromMeFailure, withPasswordState } from './session.store';
+import { Me, Profile } from '../me/me.types';
+import { MeService } from '../me/me.service';
+import { SUPABASE } from '../supabase/supabase.client';
+import {
+  SessionStore,
+  isAdminRole,
+  needsPasswordOf,
+  stateFromMeFailure,
+  withPasswordState,
+} from './session.store';
 
 /**
  * The read that routes a failed `GET /me`.
@@ -191,5 +203,127 @@ describe('withPasswordState', () => {
 
   it('does not override a loading session', () => {
     expect(withPasswordState('loading', true)).toBe('loading');
+  });
+});
+
+/**
+ * `applyMe` — the one way a *write* reaches the cached identity.
+ *
+ * `PATCH /me` returns the same `Me` payload `GET /me` does, built server-side by
+ * one `toMe` helper, so there is nothing left to ask for once it answers. This
+ * method exists so that answer can be cached without a second round trip.
+ *
+ * It must leave `state()` alone, and that is not laziness. `updateMeSchema`
+ * carries no `role` and no `status`, so nothing this endpoint can write moves
+ * the state that was already resolved — re-deriving it here would mean guessing
+ * at a value we already know has not changed.
+ *
+ * This is the first spec in the repo that builds a real `SessionStore`. The
+ * constructor subscribes to Supabase auth events, so the stub captures the
+ * handler and never fires it; the store is driven to a settled state through
+ * `refreshMe()` instead, which is a public method rather than a private hook.
+ */
+describe('SessionStore.applyMe', () => {
+
+  function profileOf(overrides: Partial<Profile> = {}): Profile {
+    return {
+      id: 'p1',
+      organization_id: 'org1',
+      first_name: 'Maria',
+      middle_name: null,
+      last_name: 'Cruz',
+      phone_no: null,
+      email: 'maria@school.example',
+      role: 'staff',
+      status: 'active',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      branch_ids: ['b1'],
+      ...overrides,
+    };
+  }
+
+  function meOf(profile: Profile): Me {
+    return {
+      profile,
+      organization: {
+        id: 'org1',
+        name: 'Tono Music School',
+        slug: 'tono',
+        status: 'active',
+        timezone: 'Asia/Manila',
+        currency: 'PHP',
+        locale: 'en-PH',
+      },
+    };
+  }
+
+  /** Confirmed and self-signed-up: nothing that would divert the resolved state. */
+  const session = {
+    user: {
+      id: 'auth-1',
+      email: 'maria@school.example',
+      email_confirmed_at: '2026-01-01T00:00:00Z',
+      user_metadata: {},
+    },
+  } as unknown as Session;
+
+  function build(me: Me) {
+    const supabase = {
+      auth: {
+        // Captured and never fired: the store is driven through `refreshMe()`,
+        // so no test depends on the shape of an auth event.
+        onAuthStateChange: () => ({
+          data: { subscription: { unsubscribe: () => undefined } },
+        }),
+        getSession: () => Promise.resolve({ data: { session } }),
+      },
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        SessionStore,
+        { provide: SUPABASE, useValue: supabase },
+        { provide: MeService, useValue: { get: () => of(me) } },
+      ],
+    });
+
+    return TestBed.inject(SessionStore);
+  }
+
+  it('replaces the cached identity', async () => {
+    const store = build(meOf(profileOf()));
+    await store.refreshMe();
+
+    const renamed = meOf(profileOf({ first_name: 'Ada', last_name: 'Lovelace' }));
+    store.applyMe(renamed);
+
+    expect(store.me()).toEqual(renamed);
+  });
+
+  it('leaves the resolved state alone', async () => {
+    // Nothing `PATCH /me` can write moves the state. Re-deriving it would be
+    // guessing at a value we already know.
+    const store = build(meOf(profileOf()));
+    expect(await store.refreshMe()).toBe('ready');
+
+    store.applyMe(meOf(profileOf({ first_name: 'Ada' })));
+
+    expect(store.state()).toBe('ready');
+  });
+
+  it('updates what is derived off the identity', async () => {
+    // `role`, `organization` and `isAdmin` are computeds over the same signal,
+    // so a write that did not reach them would leave the app disagreeing with
+    // itself about who is signed in.
+    const store = build(meOf(profileOf()));
+    await store.refreshMe();
+    expect(store.organization()?.name).toBe('Tono Music School');
+
+    const moved = meOf(profileOf());
+    moved.organization = { ...moved.organization!, name: 'Tono Manila' };
+    store.applyMe(moved);
+
+    expect(store.organization()?.name).toBe('Tono Manila');
   });
 });

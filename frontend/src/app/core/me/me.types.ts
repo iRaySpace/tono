@@ -43,3 +43,35 @@ export interface Me {
   profile: Profile;
   organization: MeOrganization | null;
 }
+
+/**
+ * The body of `PATCH /me`, mirroring `updateMeSchema` — the one write open to
+ * every role, because `meRouter` sits outside `profileRouter.use(requireAdmin)`.
+ *
+ * What it *omits* is the design, and all four omissions are `.strict()` 400s
+ * rather than keys the server quietly drops:
+ *
+ * - `role` and `status`, because self-promotion and self-deactivation are
+ *   exactly what the admin gate on `/profiles` exists to prevent.
+ * - `email`, because the contact address is an admin's to manage. There is no
+ *   legal request that changes it from here, which is why the form disables
+ *   that control rather than validating it.
+ * - `branch_ids`, because assignments have their own endpoint and belong to
+ *   whoever may decide what other people can see.
+ *
+ * At least one key is required: an empty body is a 400, not a no-op. `null` is
+ * meaningful and distinct from absence — the server reads an omitted key as
+ * "leave this column alone" and an explicit `null` as "clear it" — so only the
+ * two nullable columns accept one.
+ *
+ * It lives here rather than beside the profile screen because `MeService` is a
+ * core service; a core file importing a wire type out of `features/` would
+ * invert the dependency direction the rest of the app keeps.
+ */
+export interface UpdateMeInput {
+  first_name?: string;
+  middle_name?: string | null;
+  last_name?: string;
+  /** Sent exactly as typed; the server normalizes to E.164. */
+  phone_no?: string | null;
+}

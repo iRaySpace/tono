@@ -3,7 +3,6 @@ import { appGuard } from './core/guards/app.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
 import { EcommerceComponent } from './pages/dashboard/ecommerce/ecommerce.component';
-import { ProfileComponent } from './pages/profile/profile.component';
 import { FormElementsComponent } from './pages/forms/form-elements/form-elements.component';
 import { BasicTablesComponent } from './pages/tables/basic-tables/basic-tables.component';
 import { BlankComponent } from './pages/blank/blank.component';
@@ -43,11 +42,6 @@ export const routes: Routes = [
         title:'Angular Calender | TailAdmin - Angular Admin Dashboard Template'
       },
       {
-        path:'profile',
-        component:ProfileComponent,
-        title:'Angular Profile Dashboard | TailAdmin - Angular Admin Dashboard Template'
-      },
-      {
         path:'form-elements',
         component:FormElementsComponent,
         title:'Angular Form Elements Dashboard | TailAdmin - Angular Admin Dashboard Template'
@@ -58,6 +52,13 @@ export const routes: Routes = [
         title:'Angular Basic Tables Dashboard | TailAdmin - Angular Admin Dashboard Template'
       },
       // Tono's own screens, lazy — the TailAdmin demo pages above are eager.
+      {
+        path: 'account-settings',
+        loadChildren: () =>
+          import('./features/account-settings/account-settings.routes').then(
+            (m) => m.ACCOUNT_SETTINGS_ROUTES,
+          ),
+      },
       {
         path: 'branches',
         loadChildren: () =>
