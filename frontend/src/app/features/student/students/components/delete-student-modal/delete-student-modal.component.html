@@ -1,0 +1,44 @@
+<app-modal
+  class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[507px] overflow-y-auto"
+>
+  <div class="relative w-full p-6 bg-white rounded-3xl dark:bg-gray-900 lg:p-10">
+    <h4 class="mb-2 text-2xl font-semibold text-gray-800 dark:text-white/90">
+      Remove {{ student?.first_name }} {{ student?.last_name }}?
+    </h4>
+    <!-- A soft delete: the record stays so that enrollments, sessions and
+         attendance keep resolving. So this promises neither destruction nor a
+         way back — there is no screen here that can restore one. -->
+    <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">
+      They will no longer appear in your student lists. Their past records stay
+      attached to your school's history.
+    </p>
+
+    @if (errorMessage) {
+      <div class="p-3 mb-6 text-sm rounded-lg bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        {{ errorMessage }}
+      </div>
+    }
+
+    <div class="flex items-center gap-3 lg:justify-end">
+      <button
+        type="button"
+        (click)="cancelled.emit()"
+        [disabled]="submitting"
+        class="flex w-full justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] sm:w-auto"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="confirm()"
+        [disabled]="submitting"
+        class="flex w-full justify-center rounded-lg bg-error-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-error-600 disabled:opacity-50 sm:w-auto"
+      >
+        {{ submitting ? 'Removing…' : 'Remove student' }}
+      </button>
+    </div>
+  </div>
+</app-modal>

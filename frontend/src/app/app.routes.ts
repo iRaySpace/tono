@@ -70,6 +70,11 @@ export const routes: Routes = [
           import('./features/staff/staff.routes').then((m) => m.STAFF_ROUTES),
       },
       {
+        path: 'students',
+        loadChildren: () =>
+          import('./features/student/student.routes').then((m) => m.STUDENT_ROUTES),
+      },
+      {
         path:'blank',
         component:BlankComponent,
         title:'Angular Blank Dashboard | TailAdmin - Angular Admin Dashboard Template'

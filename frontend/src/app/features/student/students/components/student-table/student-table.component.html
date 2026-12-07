@@ -1,0 +1,105 @@
+<!-- `relative` makes this scroller the containing block for the header's
+     absolutely positioned `sr-only` label. Without it the label escapes the
+     clipping and lets the whole page pan sideways on a phone. -->
+<div class="relative max-w-full overflow-x-auto">
+  <table class="w-full text-start">
+    <thead class="border-b border-gray-100 dark:border-gray-800">
+      <tr>
+        <th class="px-5 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+          Name
+        </th>
+        <th class="px-5 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+          School
+        </th>
+        <th class="px-5 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+          Phone
+        </th>
+        <th class="px-5 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+          Birthdate
+        </th>
+        <th class="w-14 px-5 py-3 text-end text-xs font-medium text-gray-500 dark:text-gray-400">
+          <span class="sr-only">Actions</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+      @for (student of rows; track student.id) {
+        <!-- The whole row opens the student. Every role may do this — there is
+             no role gate on the students router — so unlike `branch-table` the
+             row is always a control. -->
+        <tr
+          role="button"
+          tabindex="0"
+          [attr.aria-label]="'Open ' + studentName(student)"
+          class="transition-colors cursor-pointer hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03]"
+          (click)="open.emit(student)"
+          (keydown.enter)="open.emit(student)"
+          (keydown.space)="onRowKeydownSpace($event, student)"
+        >
+          <td class="px-5 py-4 whitespace-nowrap">
+            <div class="flex items-center gap-3">
+              <app-avatar-text
+                aria-hidden="true"
+                className="shrink-0"
+                [name]="student.first_name + ' ' + student.last_name"
+              />
+              <span class="text-sm font-medium text-gray-800 dark:text-white/90">
+                {{ studentName(student) }}
+              </span>
+            </div>
+          </td>
+          <!-- An em dash, not a blank cell: blank reads as a rendering bug, and
+               all three of these columns are genuinely nullable on the server.
+               School alone may wrap: it is free text up to 120 characters, and
+               held to one line a long name would push the actions off the card. -->
+          <td class="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
+            {{ student.school ?? '—' }}
+          </td>
+          <td class="px-5 py-4 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
+            {{ student.phone_no ?? '—' }}
+          </td>
+          <td class="px-5 py-4 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
+            {{ formatBirthdate(student.birthdate) }}
+          </td>
+          <!-- Stops the row handler: without this, opening the `⋯` menu also
+               opens the student underneath it. -->
+          <td
+            data-actions-cell
+            (click)="$event.stopPropagation()"
+            class="w-14 px-5 py-4 text-end whitespace-nowrap"
+          >
+            <div class="relative inline-block text-start">
+              <app-table-dropdown>
+                <div dropdown-button>
+                  <button
+                    type="button"
+                    class="inline-flex items-center justify-center text-gray-400 transition-all bg-transparent rounded-lg select-none size-8 hover:text-gray-700 focus-visible:ring-3 focus-visible:ring-brand-500/20 focus-visible:outline-hidden dark:hover:text-gray-300"
+                    [attr.aria-label]="'Actions for ' + studentName(student)"
+                  >
+                    <svg class="size-5" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M10.8333 10C10.8333 10.4602 10.4602 10.8333 10 10.8333C9.53976 10.8333 9.16667 10.4602 9.16667 10C9.16667 9.53976 9.53976 9.16667 10 9.16667C10.4602 9.16667 10.8333 9.53976 10.8333 10Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.8333 10C15.8333 10.4602 15.4602 10.8333 15 10.8333C14.5398 10.8333 14.1667 10.4602 14.1667 10C14.1667 9.53976 14.5398 9.16667 15 9.16667C15.4602 9.16667 15.8333 9.53976 15.8333 10Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.83333 10C5.83333 10.4602 5.46024 10.8333 5 10.8333C4.53976 10.8333 4.16667 10.4602 4.16667 10C4.16667 9.53976 4.53976 9.16667 5 9.16667C5.46024 9.16667 5.83333 9.53976 5.83333 10Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+                <div dropdown-content>
+                  <button
+                    type="button"
+                    (click)="edit.emit(student)"
+                    class="flex items-center w-full px-3 py-2.5 text-sm font-medium text-gray-700 transition-colors duration-200 rounded-lg select-none hover:bg-gray-100 hover:text-gray-700 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-gray-300"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    (click)="remove.emit(student)"
+                    class="flex items-center w-full px-3 py-2.5 text-sm font-medium transition-colors duration-200 rounded-lg select-none text-error-500 hover:bg-error-50 hover:text-error-600 dark:text-error-400 dark:hover:bg-error-500/10 dark:hover:text-error-400"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </app-table-dropdown>
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
