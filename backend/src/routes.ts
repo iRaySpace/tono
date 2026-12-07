@@ -10,6 +10,10 @@ import { branchRouter } from './modules/branch/branch.controller.js';
 import { studentRouter } from './modules/student/student.controller.js';
 import { guardianRouter } from './modules/guardian/guardian.controller.js';
 import { attendanceRouter } from './modules/attendance/attendance.controller.js';
+import {
+  paymentRouter,
+  studentPaymentRouter,
+} from './modules/payment/payment.controller.js';
 import { isProduction } from './config/env.js';
 
 export const apiRouter = Router();
@@ -51,4 +55,6 @@ apiRouter.use('/guardians', guardianRouter);
  */
 if (!isProduction) {
   apiRouter.use('/branches', attendanceRouter);
+  apiRouter.use('/students', studentPaymentRouter);
+  apiRouter.use('/payments', paymentRouter);
 }

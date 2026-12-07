@@ -14,6 +14,7 @@ import './paths/branch.docs.js';
 import './paths/student.docs.js';
 import './paths/guardian.docs.js';
 import './paths/attendance.docs.js';
+import './paths/payment.docs.js';
 
 /** Bump alongside `package.json`. Not the API version — that's the `/v1` path. */
 const VERSION = '0.1.0';

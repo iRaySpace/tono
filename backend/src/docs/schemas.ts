@@ -293,6 +293,8 @@ export const StudentDetail = registry.register(
 
 /* Attendance and money --------------------------------------------------- */
 
+const amount = z.string().openapi({ example: '1500.00' });
+
 export const AttendanceMark = registry.register(
   'AttendanceMark',
   z
@@ -316,4 +318,57 @@ export const AttendanceMark = registry.register(
       updated_at: timestamp,
     })
     .openapi({ description: 'One mark per student, per branch, per day.' }),
+);
+
+export const Payment = registry.register(
+  'Payment',
+  z
+    .object({
+      id: uuid,
+      organization_id: uuid,
+      enrollment_id: uuid,
+      amount,
+      currency: z.string().openapi({ example: 'PHP' }),
+      paid_on: date,
+      method: z.enum(['cash', 'bank_transfer', 'e_wallet', 'card', 'cheque', 'other']),
+      reference: z.string().nullable(),
+      note: z.string().nullable(),
+      recorded_by: uuid,
+      recorded_by_name: z.string().nullable(),
+      created_at: timestamp,
+      voided_at: timestamp.nullable(),
+      voided_by: uuid.nullable(),
+      voided_by_name: z.string().nullable(),
+      void_reason: z.string().nullable(),
+    })
+    .openapi({
+      description:
+        'A ledger row: void exactly when `voided_at` is set, otherwise immutable.',
+    }),
+);
+
+export const PaymentSummary = registry.register(
+  'PaymentSummary',
+  z
+    .object({
+      currency: z.string(),
+      from: z.string().openapi({ example: '2026-01' }),
+      to: z.string().openapi({ example: '2026-06' }),
+      branches: z.array(
+        z.object({ branch_id: uuid, branch_name: z.string(), total: amount }),
+      ),
+      months: z.array(
+        z.object({
+          month: z.string().openapi({ example: '2026-03' }),
+          total: amount,
+          by_branch: z.array(z.object({ branch_id: uuid, amount })),
+        }),
+      ),
+      total: amount,
+    })
+    .openapi({
+      description:
+        'Every month in the range and every branch in every month, zero where ' +
+        'nothing was collected, with every total included.',
+    }),
 );

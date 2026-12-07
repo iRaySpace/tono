@@ -48,4 +48,9 @@ export const tags = [
     name: 'Attendance',
     description: 'Daily check-in per branch. Held in memory for now; not in production.',
   },
+  {
+    name: 'Payments',
+    description:
+      'Money students pay, as a ledger. Held in memory for now; not in production.',
+  },
 ];
