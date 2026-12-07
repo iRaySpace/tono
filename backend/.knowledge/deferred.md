@@ -31,6 +31,39 @@ allowing the change. Not worth wiring on the way past.
 **Note.** `PATCH /api/v1/me` is unaffected: `updateMeSchema` has no `email`
 field at all, so self-service was never a path to changing it.
 
+## Tables for attendance and money
+
+**Asked (2026-11-08).** An API for attendance and payments, with no database yet:
+in-memory data.
+
+**Why it's deferred.** The API was wanted before the schema.
+`attendance.repository.ts`, `payment.repository.ts` and `fee.repository.ts` keep
+their records in `Map`s in the process, so every restart empties them, including
+each `tsx watch` reload in development. For that reason `routes.ts` does not mount
+these routes in production: there they are a plain 404.
+
+**Where it lands when picked up.**
+
+- The three repositories get queries. Their signatures are already those of a
+  table-backed repository, so services, routes, schemas and docs stay as they are.
+- `common/scope.ts` → `branchScope` goes; those queries use `applyScope`.
+- `routes.ts` — remove the `isProduction` guard.
+- One mark per enrollment per day, unique unarchived price-item names (a partial
+  unique index) and the void-once check (`update … where voided_at is null`)
+  become database guarantees. Sums move to `numeric`.
+- `frontend` — delete `features/attendance/dev/`, `features/payment/dev/`, the
+  `fake*` flags and their lines in `app.config.ts`, then re-read the `.spec`
+  contracts against this source.
+
+**Still open for then.**
+
+- Unenrolling a student who has payments or charges. Nothing stops it today; the
+  foreign key should restrict it, as a 409, with `status = 'inactive'` as the way
+  to stop attending.
+- `POST` payments and charges are not safe to retry. An `Idempotency-Key` would
+  close that; the docs say so meanwhile.
+- `numeric(12,2)` would truncate a three-decimal currency such as BHD.
+
 ## Related
 
 - [modules-profile.md](./modules-profile.md)
