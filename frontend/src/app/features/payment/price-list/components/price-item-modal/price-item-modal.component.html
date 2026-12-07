@@ -1,0 +1,164 @@
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[560px] overflow-y-auto"
+>
+  <div class="relative w-full p-6 bg-white rounded-3xl dark:bg-gray-900 lg:p-8">
+    <h4 class="mb-6 pr-14 text-xl font-semibold text-gray-800 dark:text-white/90">
+      {{ isEdit ? 'Edit ' + item?.name : 'Add item' }}
+    </h4>
+
+    @if (editNote; as note) {
+      <p class="p-3 mb-5 text-sm text-gray-700 rounded-lg bg-gray-50 dark:bg-white/[0.03] dark:text-gray-300">{{ note }}</p>
+    }
+
+    @if (errorMessage) {
+      <div role="alert" class="p-3 mb-5 text-sm rounded-lg bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400">
+        {{ errorMessage }}
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate class="flex flex-col gap-5">
+      <fieldset class="min-w-0">
+        <legend class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Kind</legend>
+        <div class="flex flex-wrap gap-2">
+          @for (option of kinds; track option.value) {
+            <button
+              type="button"
+              [attr.aria-pressed]="kind === option.value"
+              (click)="pick(option.value)"
+              [disabled]="submitting || kindLocked"
+              class="h-11 px-3.5 text-sm font-medium border rounded-lg transition disabled:cursor-not-allowed"
+              [class]="kindClasses(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        @if (kindLocked) {
+          <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">The kind cannot change once the item has been charged.</p>
+        }
+      </fieldset>
+
+      <div>
+        <label for="item-name" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Name</label>
+        <input
+          id="item-name"
+          type="text"
+          maxlength="80"
+          [placeholder]="isPackage ? 'e.g. 8-lesson piano package' : 'e.g. Registration fee'"
+          formControlName="name"
+          (input)="edited('name')"
+          [attr.aria-invalid]="nameError ? 'true' : null"
+          class="h-11 w-full rounded-lg border bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+          [class]="nameError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+        />
+        @if (nameError; as message) {
+          <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+        }
+      </div>
+
+      <div>
+        <label for="item-price" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Price</label>
+        <div class="relative">
+          <span aria-hidden="true" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400">{{ symbol }}</span>
+          <!-- Text, never number: the price stays the string that was typed. -->
+          <input
+            id="item-price"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0.00"
+            formControlName="price"
+            (input)="edited('price')"
+            aria-describedby="item-price-help"
+            [attr.aria-invalid]="priceMessage ? 'true' : null"
+            class="h-11 w-full rounded-lg border bg-transparent py-2.5 pl-9 pr-4 text-sm tabular-nums text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+            [class]="priceMessage ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+          />
+        </div>
+        <p id="item-price-help" class="mt-1.5 text-xs"
+          [class]="priceMessage ? 'text-error-600 dark:text-error-400' : 'text-gray-500 dark:text-gray-400'">
+          @if (priceMessage) {
+            {{ priceMessage }}
+          } @else if (pricePreview) {
+            Reads as {{ pricePreview }}
+          } @else {
+            Digits and a decimal point, for example 4500 or 4500.50
+          }
+        </p>
+      </div>
+
+      @if (isPackage) {
+        <div class="flex flex-wrap gap-4">
+          <div class="flex-[1_1_140px]">
+            <label for="item-lessons" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Lessons</label>
+            <input
+              id="item-lessons"
+              type="text"
+              inputmode="numeric"
+              formControlName="lessons"
+              (input)="edited('lessons')"
+              [attr.aria-invalid]="lessonsError ? 'true' : null"
+              class="h-11 w-full rounded-lg border bg-transparent px-4 py-2.5 text-sm tabular-nums text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
+              [class]="lessonsError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+            />
+            @if (lessonsError; as message) {
+              <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+            }
+          </div>
+          <div class="flex-[2_1_260px]">
+            <label for="item-valid" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">
+              Valid for <span class="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="item-valid"
+                type="text"
+                inputmode="numeric"
+                placeholder="e.g. 2"
+                formControlName="validFor"
+                (input)="edited('valid_for')"
+                aria-describedby="item-valid-help"
+                [attr.aria-invalid]="validError ? 'true' : null"
+                class="h-11 min-w-0 flex-[1_1_80px] rounded-lg border bg-transparent px-4 py-2.5 text-sm tabular-nums text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
+                [class]="validError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+              />
+              <label for="item-unit" class="sr-only">Unit</label>
+              <select
+                id="item-unit"
+                formControlName="validUnit"
+                class="h-11 flex-[1_1_120px] rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+              >
+                <option value="weeks">weeks</option>
+                <option value="months">months</option>
+              </select>
+            </div>
+            <p id="item-valid-help" class="mt-1.5 text-xs"
+              [class]="validError ? 'text-error-600 dark:text-error-400' : 'text-gray-500 dark:text-gray-400'">
+              {{ validError ?? 'Sets the expiry date when the package is sold. Leave it empty if it never expires.' }}
+            </p>
+          </div>
+        </div>
+      }
+
+      <div class="flex flex-wrap items-center justify-end gap-3 mt-3">
+        <button
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="submitting"
+          class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03]"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="submitting"
+          class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-white rounded-lg bg-brand-500 shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300"
+        >
+          {{ submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add item' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</app-modal>

@@ -7,4 +7,8 @@ export const environment = {
   apiUrl: 'http://localhost:8000/api/v1',
   /** See `environment.ts`. Off: the backend's in-memory attendance routes answer now. */
   fakeAttendanceApi: false,
+  /** See `environment.ts`. Off: the backend's in-memory money routes answer now. */
+  fakePaymentsApi: false,
+  /** See `environment.ts`. Set to false to start from an empty ledger instead. */
+  fakePaymentsSample: true,
 };

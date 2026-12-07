@@ -1,0 +1,144 @@
+<div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+  <div class="mb-5">
+    <h2 class="text-xl font-semibold text-gray-800 dark:text-white/90">Payments</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ intro() }}</p>
+  </div>
+
+  <app-payments-tabs active="balances" />
+
+  @if (notAssigned()) {
+    <div class="px-5 py-12 text-center rounded-2xl border border-gray-200 bg-white sm:px-6 dark:border-white/[0.05] dark:bg-white/[0.03]">
+      <h4 class="mb-1 font-medium text-gray-800 dark:text-white/90">No branches assigned to you yet</h4>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Ask an admin at your school to assign you to a branch.</p>
+    </div>
+  } @else {
+    <div role="group" aria-label="Filters" class="flex flex-wrap items-center gap-3 mb-5">
+      <div class="relative flex-[0_1_300px]">
+        <label for="balance-search" class="sr-only">Search students</label>
+        <svg class="absolute -translate-y-1/2 pointer-events-none left-3.5 top-1/2 size-4 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+        <input
+          id="balance-search"
+          type="search"
+          autocomplete="off"
+          placeholder="Search students"
+          [value]="searchTerm()"
+          (input)="onSearchInput($event)"
+          class="h-11 w-full rounded-lg border border-gray-300 bg-transparent pl-10 pr-4 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+        />
+      </div>
+
+      <div>
+        <label for="balance-branch" class="sr-only">Branch</label>
+        <select
+          id="balance-branch"
+          (change)="onBranch($event)"
+          class="h-11 rounded-lg border border-gray-300 bg-transparent pl-4 pr-10 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+        >
+          <option value="" [selected]="!query().branch_id">{{ allLabel() }}</option>
+          @for (branch of branchOptions(); track branch.id) {
+            <option [value]="branch.id" [selected]="branch.id === query().branch_id">{{ branch.branch_name }}</option>
+          }
+        </select>
+      </div>
+
+      <label for="balance-owing" class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer min-h-11 dark:text-gray-300">
+        <input id="balance-owing" type="checkbox" [checked]="query().owing" (change)="onOwing($event)" class="size-4 accent-brand-500" />
+        Only students who owe
+      </label>
+    </div>
+
+    <section aria-labelledby="balances-title" class="rounded-2xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
+      <div class="p-5 lg:px-6">
+        <h3 id="balances-title" class="font-semibold text-gray-800 dark:text-white/90">{{ title() }}</h3>
+        @if (meta()) {
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sentence() }}</p>
+        }
+      </div>
+
+      @if (!loaded()) {
+        <div class="px-5 pb-6 animate-pulse lg:px-6" aria-live="polite" aria-busy="true">
+          <span class="sr-only">Loading balances…</span>
+          @for (bar of [1, 2, 3]; track bar) {
+            <div class="h-4 mb-4 bg-gray-100 rounded dark:bg-white/[0.06]"></div>
+          }
+        </div>
+      } @else if (errorMessage(); as message) {
+        <div class="px-5 pt-2 pb-8 text-center lg:px-6">
+          <p class="text-sm font-medium text-gray-800 dark:text-white/90">We could not load the balances.</p>
+          <p class="mt-1 mb-4 text-sm text-gray-500 dark:text-gray-400">{{ message }}</p>
+          <button type="button" (click)="retry()" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+            Try again
+          </button>
+        </div>
+      } @else if (view().length === 0) {
+        <p class="px-5 py-8 text-sm text-center text-gray-500 border-t border-gray-100 dark:border-white/[0.05] dark:text-gray-400 lg:px-6">{{ emptyText() }}</p>
+      } @else {
+        <div
+          class="overflow-x-auto border-t border-gray-100 dark:border-white/[0.05] transition-opacity"
+          [class.opacity-50]="loading()"
+          [attr.aria-busy]="loading() ? 'true' : null"
+        >
+          <table class="w-full min-w-[860px] text-sm">
+            <caption class="sr-only">{{ sentence() }}</caption>
+            <thead class="bg-gray-50 dark:bg-white/[0.02]">
+              <tr>
+                <th scope="col" class="py-0 pl-5 pr-4 text-left lg:pl-6" [attr.aria-sort]="nameSort()">
+                  <button type="button" (click)="sortBy('name')" class="inline-flex items-center gap-1 text-xs font-medium min-h-11" [class]="nameSort() === 'none' ? 'text-gray-500 dark:text-gray-400' : 'text-gray-800 dark:text-white/90'">
+                    Student
+                    @if (nameSort() !== 'none') {
+                      <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+                    }
+                  </button>
+                </th>
+                <th scope="col" class="px-4 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-400">Branch</th>
+                <th scope="col" class="px-4 py-0 text-right" [attr.aria-sort]="owedSort()">
+                  <button type="button" (click)="sortBy('owed')" class="inline-flex items-center gap-1 text-xs font-medium min-h-11" [class]="owedSort() === 'none' ? 'text-gray-500 dark:text-gray-400' : 'text-gray-800 dark:text-white/90'">
+                    Owed
+                    @if (owedSort() !== 'none') {
+                      <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                    }
+                  </button>
+                </th>
+                <th scope="col" class="px-4 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-400">Lessons left</th>
+                <th scope="col" class="py-3 pl-4 pr-5 text-xs font-medium text-left text-gray-500 dark:text-gray-400 lg:pr-6">Last payment</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of view(); track row.id) {
+                <tr class="border-t border-gray-100 dark:border-white/[0.05]">
+                  <th scope="row" class="py-3.5 pl-5 pr-4 font-medium text-left whitespace-nowrap lg:pl-6">
+                    <a [routerLink]="['/students', row.id]" class="text-gray-800 hover:text-brand-500 hover:underline dark:text-white/90">{{ row.name }}</a>
+                  </th>
+                  <td class="px-4 py-3.5 text-gray-600 dark:text-gray-400">{{ row.branches }}</td>
+                  <td
+                    class="px-4 py-3.5 text-right tabular-nums whitespace-nowrap"
+                    [class]="row.tone === 'owes' ? 'font-semibold text-gray-800 dark:text-white/90' : row.tone === 'credit' ? 'text-success-600 dark:text-success-400' : 'text-gray-500 dark:text-gray-400'"
+                  >
+                    {{ row.owes }}
+                  </td>
+                  <td class="px-4 py-3.5" [class]="row.hasLessons ? 'text-gray-700 dark:text-gray-300' : 'text-gray-500 dark:text-gray-400'">{{ row.lessons }}</td>
+                  <td class="py-3.5 pl-4 pr-5 whitespace-nowrap lg:pr-6">
+                    <span class="block" [class]="row.lastAmount ? 'text-gray-700 dark:text-gray-300' : 'text-gray-500 dark:text-gray-400'">{{ row.lastDate }}</span>
+                    @if (row.lastAmount) {
+                      <span class="block text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ row.lastAmount }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (totalPages() > 1) {
+          <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-t border-gray-200 dark:border-white/[0.05] lg:px-6">
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ showing() }}</p>
+            <div class="flex gap-3">
+              <button type="button" (click)="goToPage(query().page - 1)" [disabled]="query().page <= 1 || loading()" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white rounded-lg ring-1 ring-inset ring-gray-300 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700">Previous</button>
+              <button type="button" (click)="goToPage(query().page + 1)" [disabled]="query().page >= totalPages() || loading()" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white rounded-lg ring-1 ring-inset ring-gray-300 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700">Next</button>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  }
+</div>

@@ -1,0 +1,161 @@
+<section aria-labelledby="fees-title" class="mt-6 rounded-2xl border border-gray-200 bg-white dark:border-white/[0.05] dark:bg-white/[0.03]">
+  <div class="flex flex-wrap items-center justify-between gap-4 p-5 lg:px-6">
+    <div>
+      <h4 id="fees-title" class="font-semibold text-gray-800 dark:text-white/90">Fees</h4>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        One-off fees and lesson packages, newest first. A voided charge stays listed, struck through.
+      </p>
+    </div>
+    @if (canCharge()) {
+      <button
+        type="button"
+        (click)="openAdd()"
+        class="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
+      >
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Add charge
+      </button>
+    }
+  </div>
+
+  @if (notice(); as message) {
+    <div role="status" class="flex items-start gap-3 p-3 mx-5 mb-4 text-sm rounded-lg bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400 lg:mx-6">
+      <p class="flex-1">{{ message }}</p>
+      <button type="button" aria-label="Dismiss" (click)="notice.set(null)" class="inline-flex items-center justify-center -m-1 rounded-md size-7 hover:bg-success-100 dark:hover:bg-success-500/20">
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+      </button>
+    </div>
+  }
+
+  @if (!canCharge()) {
+    <div class="px-6 py-8 mx-5 mb-5 text-center border border-gray-300 border-dashed rounded-xl dark:border-gray-700 lg:mx-6">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">Enroll {{ studentName() }} at a branch first.</p>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Every charge is made against an enrollment.</p>
+    </div>
+  }
+
+  @if (isInitialLoad()) {
+    <div class="px-5 pb-6 animate-pulse lg:px-6" aria-live="polite" aria-busy="true">
+      <span class="sr-only">Loading fees…</span>
+      @for (bar of [1, 2, 3]; track bar) {
+        <div class="h-4 mb-4 bg-gray-100 rounded dark:bg-white/[0.06]"></div>
+      }
+    </div>
+  } @else if (forbiddenMessage(); as message) {
+    <div class="px-5 pt-2 pb-8 text-center lg:px-6">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">{{ message }}</p>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Ask an admin at your school about your branch assignments.</p>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="px-5 pt-2 pb-8 text-center lg:px-6">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">We could not load the fees.</p>
+      <p class="mt-1 mb-4 text-sm text-gray-500 dark:text-gray-400">{{ message }} The rest of this page still works.</p>
+      <button type="button" (click)="retry()" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+        Try again
+      </button>
+    </div>
+  } @else if (view().length === 0) {
+    @if (canCharge()) {
+      <p class="px-5 py-8 text-sm text-center text-gray-500 border-t border-gray-100 dark:border-white/[0.05] dark:text-gray-400 lg:px-6">
+        Nothing charged to {{ studentName() }} yet.
+      </p>
+    }
+  } @else {
+    <div
+      class="overflow-x-auto border-t border-gray-100 dark:border-white/[0.05] transition-opacity"
+      [class.opacity-50]="isRefreshing()"
+      [class.pointer-events-none]="isRefreshing()"
+      [attr.aria-busy]="isRefreshing() ? 'true' : null"
+    >
+      <table class="w-full min-w-[1000px] text-sm">
+        <caption class="sr-only">Fees charged to {{ studentName() }}</caption>
+        <thead class="bg-gray-50 dark:bg-white/[0.02]">
+          <tr>
+            <th scope="col" class="py-3 pl-5 pr-4 text-xs font-medium text-left text-gray-500 dark:text-gray-400 lg:pl-6">Date charged</th>
+            <th scope="col" class="px-4 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-400">Item</th>
+            <th scope="col" class="px-4 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-400">Branch</th>
+            <th scope="col" class="px-4 py-3 text-xs font-medium text-right text-gray-500 dark:text-gray-400">Amount</th>
+            <th scope="col" class="px-4 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-400">Lessons</th>
+            <th scope="col" class="px-4 py-3 text-xs font-medium text-left text-gray-500 dark:text-gray-400">Charged by</th>
+            <th scope="col" class="py-3 pl-4 pr-5 lg:pr-6"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of view(); track row.charge.id) {
+            <tr class="border-t border-gray-100 dark:border-white/[0.05]" [class.bg-brand-25]="row.highlighted">
+              <td class="py-4 pl-5 pr-4 align-top lg:pl-6">
+                <span class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium text-gray-800 whitespace-nowrap dark:text-white/90">{{ row.date }}</span>
+                  @if (row.isVoid) {
+                    <span class="rounded-full border border-gray-300 bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-white/[0.05] dark:text-gray-300">Void</span>
+                  }
+                </span>
+              </td>
+              <td class="px-4 py-4 align-top">
+                <span class="block text-gray-800 dark:text-white/90">{{ row.charge.name }}</span>
+                <span class="block text-xs text-gray-500 dark:text-gray-400">{{ row.kind }}</span>
+              </td>
+              <td class="px-4 py-4 text-gray-600 align-top dark:text-gray-400">{{ row.branch }}</td>
+              <td
+                class="px-4 py-4 font-semibold text-right align-top tabular-nums whitespace-nowrap"
+                [class]="row.isVoid ? 'text-gray-500 line-through dark:text-gray-400' : 'text-gray-800 dark:text-white/90'"
+              >
+                {{ row.amount }}
+              </td>
+              <td class="px-4 py-4 align-top" [class]="row.lessonsLive ? 'text-gray-700 dark:text-gray-300' : 'text-gray-500 dark:text-gray-400'">{{ row.lessons }}</td>
+              <td class="px-4 py-4 text-gray-600 align-top dark:text-gray-400">{{ row.by }}</td>
+              <td class="py-2.5 pl-4 pr-5 text-right align-top lg:pr-6">
+                <!-- No role check: anyone who can charge can void (as with payments, D5). -->
+                @if (!row.isVoid) {
+                  <button
+                    type="button"
+                    (click)="openVoid(row.charge)"
+                    [attr.aria-label]="row.voidLabel"
+                    class="h-11 px-3.5 text-sm font-medium text-error-600 border border-gray-300 rounded-lg transition hover:bg-gray-50 dark:border-gray-700 dark:text-error-400 dark:hover:bg-white/[0.03]"
+                  >
+                    Void
+                  </button>
+                }
+              </td>
+            </tr>
+            @if (row.isVoid) {
+              <tr [class.bg-brand-25]="row.highlighted">
+                <td colspan="7" class="px-5 pt-0 pb-3 text-xs text-gray-600 dark:text-gray-400 lg:px-6">{{ row.voidText }}</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (totalPages() > 1) {
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-t border-gray-200 dark:border-white/[0.05] lg:px-6">
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ showing() }}</p>
+        <div class="flex gap-3">
+          <button type="button" (click)="load(page() - 1)" [disabled]="page() <= 1 || isRefreshing()" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white rounded-lg ring-1 ring-inset ring-gray-300 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700">Previous</button>
+          <button type="button" (click)="load(page() + 1)" [disabled]="page() >= totalPages() || isRefreshing()" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white rounded-lg ring-1 ring-inset ring-gray-300 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700">Next</button>
+        </div>
+      </div>
+    }
+  }
+</section>
+
+<app-add-charge-modal
+  [isOpen]="addOpen()"
+  [studentId]="studentId()"
+  [studentName]="studentName()"
+  [enrollments]="enrollments()"
+  (charged)="onCharged($event)"
+  (cancelled)="addOpen.set(false)"
+/>
+
+<app-void-charge-modal
+  [isOpen]="voiding() !== null"
+  [studentId]="studentId()"
+  [studentName]="studentName()"
+  [charge]="voiding()"
+  [branchName]="voidingBranch()"
+  (voided)="onVoided($event)"
+  (stale)="onStale()"
+  (cancelled)="voiding.set(null)"
+/>

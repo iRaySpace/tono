@@ -7,6 +7,7 @@ import { routes } from './app.routes';
 import { apiInterceptor } from './core/http/api.interceptor';
 import { provideSupabase } from './core/supabase/supabase.client';
 import { fakeAttendanceApi } from './features/attendance/dev/fake-attendance-api.interceptor';
+import { fakePaymentsApi } from './features/payment/dev/fake-payment-api.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -26,6 +27,7 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([
         apiInterceptor,
         ...(environment.fakeAttendanceApi ? [fakeAttendanceApi] : []),
+        ...(environment.fakePaymentsApi ? [fakePaymentsApi] : []),
       ]),
     ),
   ]

@@ -1,0 +1,67 @@
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[520px] overflow-y-auto"
+>
+  <div class="relative w-full p-6 bg-white rounded-3xl dark:bg-gray-900 lg:p-8">
+    <h4 class="mb-4 pr-14 text-xl font-semibold text-gray-800 dark:text-white/90">Void this charge?</h4>
+
+    <div class="p-4 rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-white/[0.03]">
+      <p class="text-lg font-semibold tabular-nums text-gray-800 dark:text-white/90">{{ amount }}</p>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ detail }}</p>
+    </div>
+
+    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+      It stays in {{ studentName }}'s history, marked void, with your reason, and stops counting toward
+      the balance. This cannot be undone.
+    </p>
+    @if (usedNote; as note) {
+      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ note }}</p>
+    }
+
+    @if (errorMessage) {
+      <div role="alert" class="p-3 mt-5 text-sm rounded-lg bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400">
+        {{ errorMessage }}
+      </div>
+    }
+
+    @if (!settled) {
+      <label for="charge-void-reason" class="block mt-5 mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Reason</label>
+      <input
+        id="charge-void-reason"
+        type="text"
+        maxlength="200"
+        placeholder="For example: charged twice, wrong package"
+        [formControl]="reason"
+        (keydown.enter)="confirm()"
+        [attr.aria-invalid]="reasonError ? 'true' : null"
+        class="h-11 w-full rounded-lg border bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90"
+        [class]="reasonError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+      />
+      @if (reasonError) {
+        <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ reasonError }}</p>
+      }
+    }
+
+    <div class="flex flex-wrap items-center justify-end gap-3 mt-8">
+      <button
+        type="button"
+        (click)="cancelled.emit()"
+        [disabled]="submitting"
+        class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
+      >
+        {{ settled ? 'Close' : 'Cancel' }}
+      </button>
+      @if (!settled) {
+        <button
+          type="button"
+          (click)="confirm()"
+          [disabled]="submitting"
+          class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-white rounded-lg bg-error-500 shadow-theme-xs transition hover:bg-error-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {{ submitting ? 'Voiding…' : 'Void charge' }}
+        </button>
+      }
+    </div>
+  </div>
+</app-modal>

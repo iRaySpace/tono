@@ -80,6 +80,16 @@ export const routes: Routes = [
           import('./features/attendance/attendance.routes').then((m) => m.ATTENDANCE_ROUTES),
       },
       {
+        path: 'payments',
+        loadChildren: () =>
+          import('./features/payment/payment.routes').then((m) => m.PAYMENT_ROUTES),
+      },
+      {
+        path: 'price-list',
+        loadChildren: () =>
+          import('./features/payment/price-list.routes').then((m) => m.PRICE_LIST_ROUTES),
+      },
+      {
         path:'blank',
         component:BlankComponent,
         title:'Angular Blank Dashboard | TailAdmin - Angular Admin Dashboard Template'

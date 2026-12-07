@@ -19,4 +19,15 @@ export const environment = {
    * the fake exists only until the backend builds those routes.
    */
   fakeAttendanceApi: false,
+  /**
+   * Answer the payment routes from an in-memory fake. Never in production: the
+   * fake exists only until the backend builds those routes.
+   */
+  fakePaymentsApi: false,
+  /**
+   * With the payments fake on: the first time Balances loads with nothing
+   * charged or paid, fill the fake's ledger with sample data for the school's
+   * real students. Only means anything with `fakePaymentsApi`.
+   */
+  fakePaymentsSample: false,
 };

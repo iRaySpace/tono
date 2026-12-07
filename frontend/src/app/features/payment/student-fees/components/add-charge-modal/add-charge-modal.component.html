@@ -1,0 +1,210 @@
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[560px] overflow-y-auto"
+>
+  <div class="relative w-full p-6 bg-white rounded-3xl dark:bg-gray-900 lg:p-8">
+    <h4 class="mb-1 pr-14 text-xl font-semibold text-gray-800 dark:text-white/90">Add charge</h4>
+    <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">{{ studentName }}</p>
+
+    @if (errorMessage) {
+      <div role="alert" class="p-3 mb-5 text-sm rounded-lg bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400">
+        {{ errorMessage }}
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate class="flex flex-col gap-5">
+      @if (choosesBranch) {
+        <div>
+          <label for="charge-branch" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Branch</label>
+          <select
+            id="charge-branch"
+            formControlName="enrollmentId"
+            (change)="edited('enrollment_id')"
+            [attr.aria-invalid]="branchError ? 'true' : null"
+            class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90"
+            [class]="branchError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+          >
+            <option value="">Choose a branch</option>
+            @for (enrollment of enrollments; track enrollment.id) {
+              <option [value]="enrollment.id">{{ enrollment.branch_name ?? 'Unnamed branch' }} · {{ statusLabel(enrollment.status) }}</option>
+            }
+          </select>
+          @if (branchError; as message) {
+            <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+          }
+        </div>
+      } @else if (onlyEnrollment; as only) {
+        <div>
+          <p class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Branch</p>
+          <p class="text-sm text-gray-800 dark:text-white/90">{{ only.branch_name ?? '—' }}</p>
+        </div>
+      }
+
+      <div>
+        <label for="charge-item" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Item</label>
+        @if (itemsLoading) {
+          <p class="text-sm text-gray-500 dark:text-gray-400">Loading the price list…</p>
+        } @else if (itemsError) {
+          <p class="text-sm text-error-600 dark:text-error-400">{{ itemsError }} Close this and try again.</p>
+        } @else if (items.length === 0) {
+          <p class="text-sm text-gray-700 dark:text-gray-300">
+            The price list is empty.
+            @if (isAdmin) {
+              <a routerLink="/price-list" class="text-brand-500 hover:text-brand-600">Add what the school sells</a>, then charge it here.
+            } @else {
+              Ask an admin to add what the school sells.
+            }
+          </p>
+        } @else {
+          <select
+            id="charge-item"
+            formControlName="itemId"
+            [attr.aria-invalid]="itemError ? 'true' : null"
+            class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90"
+            [class]="itemError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+          >
+            <option value="">Choose from the price list</option>
+            @if (packages.length > 0) {
+              <optgroup label="Lesson packages">
+                @for (item of packages; track item.id) {
+                  <option [value]="item.id">{{ item.name }} · {{ priceOf(item) }}</option>
+                }
+              </optgroup>
+            }
+            @if (feeItems.length > 0) {
+              <optgroup label="Fees">
+                @for (item of feeItems; track item.id) {
+                  <option [value]="item.id">{{ item.name }} · {{ priceOf(item) }}</option>
+                }
+              </optgroup>
+            }
+          </select>
+          @if (itemError; as message) {
+            <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+          }
+          @if (isAdmin) {
+            <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Not listed? <a routerLink="/price-list" class="text-brand-500 hover:text-brand-600">Add it to the price list</a>.</p>
+          }
+        }
+      </div>
+
+      @if (chosenItem) {
+        <div>
+          <label for="charge-amount" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Amount</label>
+          <div class="relative">
+            <span aria-hidden="true" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400">{{ symbol }}</span>
+            <!-- Text, never number: the amount stays the string that was typed. -->
+            <input
+              id="charge-amount"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              formControlName="amount"
+              (input)="edited('amount')"
+              aria-describedby="charge-amount-help"
+              [attr.aria-invalid]="amountMessage ? 'true' : null"
+              class="h-11 w-full rounded-lg border bg-transparent py-2.5 pl-9 pr-4 text-sm tabular-nums text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90"
+              [class]="amountMessage ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+            />
+          </div>
+          <p id="charge-amount-help" class="mt-1.5 text-xs"
+            [class]="amountMessage ? 'text-error-600 dark:text-error-400' : 'text-gray-500 dark:text-gray-400'">
+            {{ amountMessage ?? amountHelp }}
+          </p>
+        </div>
+
+        @if (isPackage) {
+          <div class="flex flex-wrap gap-4">
+            <div class="flex-[1_1_140px]">
+              <label for="charge-lessons" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Lessons</label>
+              <input
+                id="charge-lessons"
+                type="text"
+                inputmode="numeric"
+                formControlName="lessons"
+                (input)="edited('lessons')"
+                [attr.aria-invalid]="lessonsError ? 'true' : null"
+                class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm tabular-nums text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90"
+                [class]="lessonsError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+              />
+              @if (lessonsError; as message) {
+                <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+              }
+            </div>
+            <div class="flex-[1_1_220px]">
+              <label for="charge-expires" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">
+                Expires on <span class="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+              </label>
+              <input
+                id="charge-expires"
+                type="date"
+                formControlName="expires"
+                (input)="touchExpires()"
+                [attr.aria-invalid]="expiresError ? 'true' : null"
+                class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90"
+                [class]="expiresError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+              />
+              <p class="mt-1.5 text-xs" [class]="expiresError ? 'text-error-600 dark:text-error-400' : 'text-gray-500 dark:text-gray-400'">
+                {{ expiresError ?? 'Leave it empty if this package does not expire.' }}
+              </p>
+            </div>
+          </div>
+        }
+      }
+
+      <div>
+        <label for="charge-date" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Date charged</label>
+        <input
+          id="charge-date"
+          type="date"
+          [attr.max]="today"
+          formControlName="chargedOn"
+          (input)="edited('charged_on')"
+          [attr.aria-invalid]="dateError ? 'true' : null"
+          class="h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90"
+          [class]="dateError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+        />
+        @if (dateError; as message) {
+          <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+        }
+      </div>
+
+      <div>
+        <label for="charge-note" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">
+          Note <span class="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+        </label>
+        <textarea
+          id="charge-note"
+          rows="2"
+          maxlength="500"
+          placeholder="For example, a sibling discount agreed with the owner"
+          formControlName="note"
+          (input)="edited('note')"
+          class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
+        ></textarea>
+        @if (fieldError('note'); as message) {
+          <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-3 mt-3">
+        <button
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="submitting"
+          class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="submitting"
+          class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-white rounded-lg bg-brand-500 shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300"
+        >
+          {{ submitting ? 'Charging…' : 'Add charge' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</app-modal>

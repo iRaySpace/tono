@@ -1,0 +1,180 @@
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[560px] overflow-y-auto"
+>
+  <div class="relative w-full p-6 bg-white rounded-3xl dark:bg-gray-900 lg:p-8">
+    <h4 class="mb-1 pr-14 text-xl font-semibold text-gray-800 dark:text-white/90">Record payment</h4>
+    <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">{{ studentName }}</p>
+
+    @if (errorMessage) {
+      <div role="alert" class="p-3 mb-5 text-sm rounded-lg bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400">
+        {{ errorMessage }}
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate class="flex flex-col gap-5">
+      @if (choosesBranch) {
+        <div>
+          <label for="payment-branch" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Branch</label>
+          <div class="relative">
+            <select
+              id="payment-branch"
+              formControlName="enrollment_id"
+              (change)="edited('enrollment_id')"
+              [attr.aria-invalid]="branchError ? 'true' : null"
+              class="h-11 w-full appearance-none rounded-lg border bg-transparent px-4 py-2.5 pr-11 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
+              [class]="branchError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+            >
+              <option value="">Choose a branch</option>
+              @for (enrollment of enrollments; track enrollment.id) {
+                <option [value]="enrollment.id">
+                  {{ enrollment.branch_name ?? 'Unnamed branch' }} · {{ statusLabel(enrollment.status) }}
+                </option>
+              }
+            </select>
+            <svg class="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </div>
+          @if (branchError) {
+            <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ branchError }}</p>
+          }
+          @if (chosenNotActive; as status) {
+            <p class="flex items-start gap-2.5 mt-2.5 p-3 text-sm rounded-lg bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400">
+              <svg class="mt-0.5 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></svg>
+              This enrollment is {{ statusLabel(status).toLowerCase() }}. You can still record a payment
+              against it, for example a balance settled after leaving.
+            </p>
+          }
+        </div>
+      } @else if (onlyEnrollment; as only) {
+        <div>
+          <p class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Branch</p>
+          <p class="text-sm text-gray-800 dark:text-white/90">{{ only.branch_name ?? '—' }}</p>
+        </div>
+      }
+
+      <div>
+        <label for="payment-amount" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Amount</label>
+        <div class="relative">
+          <span aria-hidden="true" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400">{{ symbol }}</span>
+          <!-- Text, never number: the amount stays the string that was typed. -->
+          <input
+            id="payment-amount"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0.00"
+            formControlName="amount"
+            (input)="edited('amount')"
+            aria-describedby="payment-amount-help"
+            [attr.aria-invalid]="amountMessage ? 'true' : null"
+            class="h-11 w-full rounded-lg border bg-transparent py-2.5 pl-9 pr-4 text-sm tabular-nums text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+            [class]="amountMessage ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+          />
+        </div>
+        <p id="payment-amount-help" class="mt-1.5 text-xs"
+          [class]="amountMessage ? 'text-error-600 dark:text-error-400' : 'text-gray-500 dark:text-gray-400'">
+          @if (amountMessage) {
+            {{ amountMessage }}
+          } @else if (amountPreview) {
+            Reads as {{ amountPreview }}
+          } @else {
+            Digits and a decimal point, for example 4500 or 4500.50
+          }
+        </p>
+      </div>
+
+      <div>
+        <label for="payment-date" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Date paid</label>
+        <input
+          id="payment-date"
+          type="date"
+          [attr.max]="today"
+          formControlName="paid_on"
+          (input)="edited('paid_on')"
+          [attr.aria-invalid]="dateError ? 'true' : null"
+          class="h-11 w-full rounded-lg border bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
+          [class]="dateError ? 'border-error-500' : 'border-gray-300 dark:border-gray-700'"
+        />
+        @if (dateError) {
+          <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ dateError }}</p>
+        }
+      </div>
+
+      <fieldset class="min-w-0">
+        <legend class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Method</legend>
+        <div class="flex flex-wrap gap-2">
+          @for (option of methods; track option.value) {
+            <button
+              type="button"
+              [attr.aria-pressed]="method === option.value"
+              (click)="pick(option.value)"
+              [disabled]="submitting"
+              class="h-11 px-3.5 text-sm font-medium border rounded-lg transition disabled:cursor-not-allowed disabled:opacity-60"
+              [class]="methodClasses(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        @if (methodError) {
+          <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ methodError }}</p>
+        }
+      </fieldset>
+
+      <div>
+        <label for="payment-reference" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">
+          Reference <span class="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+        </label>
+        <input
+          id="payment-reference"
+          type="text"
+          maxlength="60"
+          placeholder="Receipt no., transfer or e-wallet ref"
+          formControlName="reference"
+          (input)="edited('reference')"
+          class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+        />
+        @if (fieldError('reference'); as message) {
+          <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+        }
+      </div>
+
+      <div>
+        <label for="payment-note" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">
+          Note <span class="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+        </label>
+        <textarea
+          id="payment-note"
+          rows="3"
+          maxlength="500"
+          placeholder="What it was for, for example an 8-lesson package"
+          formControlName="note"
+          (input)="edited('note')"
+          class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+        ></textarea>
+        @if (fieldError('note'); as message) {
+          <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">{{ message }}</p>
+        }
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-3 mt-3">
+        <button
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="submitting"
+          class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03]"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="submitting"
+          class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-white rounded-lg bg-brand-500 shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300"
+        >
+          {{ submitting ? 'Recording…' : 'Record payment' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</app-modal>
