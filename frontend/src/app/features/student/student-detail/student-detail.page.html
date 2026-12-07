@@ -1,0 +1,215 @@
+<div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+  <a
+    routerLink="/students"
+    class="inline-flex items-center gap-2 mb-4 text-sm font-medium text-gray-500 transition hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+  >
+    <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M2.58301 9.99868C2.58272 10.1909 2.65588 10.3833 2.80249 10.53L7.79915 15.5301C8.09194 15.8231 8.56682 15.8233 8.85981 15.5305C9.15281 15.2377 9.15297 14.7629 8.86018 14.4699L5.14009 10.7472L16.6675 10.7472C17.0817 10.7472 17.4175 10.4114 17.4175 9.99715C17.4175 9.58294 17.0817 9.24715 16.6675 9.24715L5.14554 9.24715L8.86017 5.53016C9.15297 5.23717 9.15282 4.7623 8.85983 4.4695C8.56684 4.1767 8.09197 4.17685 7.79917 4.46984L2.84167 9.43049C2.68321 9.568 2.58301 9.77087 2.58301 9.99715C2.58301 9.99766 2.58301 9.99817 2.58301 9.99868Z" fill=""></path></svg>
+    All students
+  </a>
+
+  @if (loading()) {
+    <div
+      class="p-6 rounded-2xl border border-gray-200 bg-white animate-pulse dark:border-white/[0.05] dark:bg-white/[0.03]"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span class="sr-only">Loading student…</span>
+      <div class="w-48 h-4 mb-4 bg-gray-100 rounded dark:bg-white/[0.06]"></div>
+      <div class="w-64 h-3 bg-gray-100 rounded dark:bg-white/[0.06]"></div>
+    </div>
+  } @else if (notAssigned()) {
+    <!-- The same 403 the list forks on, and the same absent Retry. -->
+    <div class="px-5 py-12 text-center rounded-2xl border border-gray-200 bg-white sm:px-6 dark:border-white/[0.05] dark:bg-white/[0.03]">
+      <h4 class="mb-1 font-medium text-gray-800 dark:text-white/90">
+        No branches assigned to you yet
+      </h4>
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        Ask an admin at your school to assign you to a branch.
+      </p>
+    </div>
+  } @else if (notFound()) {
+    <!-- "Not found", never "no access": a student at another school and one at
+         branches this person is not assigned to are the same 404 on purpose. -->
+    <div class="px-5 py-12 text-center rounded-2xl border border-gray-200 bg-white sm:px-6 dark:border-white/[0.05] dark:bg-white/[0.03]">
+      <h4 class="mb-1 font-medium text-gray-800 dark:text-white/90">Student not found</h4>
+      <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+        This student may have been removed.
+      </p>
+      <a
+        routerLink="/students"
+        class="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
+      >
+        Back to students
+      </a>
+    </div>
+  } @else if (errorMessage(); as message) {
+    <div class="px-5 py-12 text-center rounded-2xl border border-gray-200 bg-white sm:px-6 dark:border-white/[0.05] dark:bg-white/[0.03]">
+      <h4 class="mb-1 font-medium text-gray-800 dark:text-white/90">
+        We could not load this student
+      </h4>
+      <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">{{ message }}</p>
+      <button
+        type="button"
+        (click)="load()"
+        class="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
+      >
+        Try again
+      </button>
+    </div>
+  } @else if (student(); as detail) {
+    @if (notice(); as message) {
+      <div class="p-3 mb-4 text-sm rounded-lg bg-success-50 text-success-600 dark:bg-success-500/15 dark:text-success-400">
+        {{ message }}
+      </div>
+    }
+
+    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/[0.05] dark:bg-white/[0.03] lg:p-6">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 class="text-xl font-semibold text-gray-800 dark:text-white/90">
+            {{ fullName() }}
+          </h3>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            {{ detail.school ?? '—' }}
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="openEdit()"
+          class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03]"
+        >
+          Edit
+        </button>
+      </div>
+
+      <!-- Em dashes, never a blank gap and never the string `null`. -->
+      <dl class="grid grid-cols-1 mt-6 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt class="text-xs text-gray-500 dark:text-gray-400">First name</dt>
+          <dd class="mt-1 text-sm font-medium text-gray-800 dark:text-white/90">{{ detail.first_name }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-gray-500 dark:text-gray-400">Middle name</dt>
+          <dd class="mt-1 text-sm font-medium text-gray-800 dark:text-white/90">{{ detail.middle_name ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-gray-500 dark:text-gray-400">Last name</dt>
+          <dd class="mt-1 text-sm font-medium text-gray-800 dark:text-white/90">{{ detail.last_name }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-gray-500 dark:text-gray-400">Phone</dt>
+          <dd class="mt-1 text-sm font-medium text-gray-800 dark:text-white/90">{{ detail.phone_no ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-gray-500 dark:text-gray-400">Birthdate</dt>
+          <dd class="mt-1 text-sm font-medium text-gray-800 dark:text-white/90">{{ formatBirthdate(detail.birthdate) }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-gray-500 dark:text-gray-400">School</dt>
+          <dd class="mt-1 text-sm font-medium text-gray-800 dark:text-white/90">{{ detail.school ?? '—' }}</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 mt-6 lg:grid-cols-2">
+      <!-- Read-only. Enrolling and unenrolling are `student-enrollment`; this
+           module renders what `GET /students/:id` already carried. -->
+      <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/[0.05] dark:bg-white/[0.03] lg:p-6">
+        <h4 class="mb-4 font-semibold text-gray-800 dark:text-white/90">Branches</h4>
+
+        @if (detail.branches.length === 0) {
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            Not enrolled at any branch yet.
+          </p>
+        } @else {
+          <ul class="divide-y divide-gray-100 dark:divide-white/[0.05]">
+            @for (enrollment of detail.branches; track enrollment.id) {
+              <li class="flex items-center justify-between py-3">
+                <div>
+                  <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ enrollment.branch_name ?? '—' }}
+                  </span>
+                  <span class="block text-xs text-gray-500 dark:text-gray-400">
+                    Enrolled {{ formatBirthdate(enrollment.enrolled_at) }}
+                  </span>
+                </div>
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                  {{ enrollmentStatusLabel(enrollment.status) }}
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <!-- Read-only, for the same reason: linking and detaching guardians are
+           `student-guardians`. -->
+      <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/[0.05] dark:bg-white/[0.03] lg:p-6">
+        <h4 class="mb-4 font-semibold text-gray-800 dark:text-white/90">Guardians</h4>
+
+        @if (detail.guardians.length === 0) {
+          <p class="text-sm text-gray-500 dark:text-gray-400">No guardians linked yet.</p>
+        } @else {
+          <ul class="divide-y divide-gray-100 dark:divide-white/[0.05]">
+            @for (guardian of detail.guardians; track guardian.id) {
+              <li class="flex items-center justify-between py-3">
+                <div>
+                  <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ guardianName(guardian) }}
+                  </span>
+                  <span class="block text-xs text-gray-500 dark:text-gray-400">
+                    {{ guardian.phone_no ?? '—' }}
+                  </span>
+                </div>
+                <div class="text-right">
+                  <span class="block text-xs font-medium text-gray-500 dark:text-gray-400">
+                    {{ relationshipLabel(guardian.relationship) }}
+                  </span>
+                  @if (guardian.is_primary) {
+                    <span class="mt-1 inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-500 dark:bg-brand-500/15">
+                      Primary
+                    </span>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+
+    <!-- From `student-fees` and `payment-entry`. Each section owns its own state
+         and requests; this page only hands them the student and the enrollments
+         it already loaded, and one wire: a change in Fees or Payments reloads
+         the Balance, which never works anything out itself. -->
+    <app-student-balance
+      #balance
+      [studentId]="detail.id"
+      [studentName]="fullName()"
+      [enrollments]="detail.branches"
+    />
+
+    <app-student-fees
+      [studentId]="detail.id"
+      [studentName]="fullName()"
+      [enrollments]="detail.branches"
+      (changed)="balance.reload()"
+    />
+
+    <app-student-payments
+      [studentId]="detail.id"
+      [studentName]="fullName()"
+      [enrollments]="detail.branches"
+      (changed)="balance.reload()"
+    />
+
+    <app-student-form-modal
+      [isOpen]="formOpen()"
+      [student]="detail"
+      [branches]="branchOptions()"
+      [branchesFailed]="branchOptionsFailed()"
+      (saved)="onSaved($event)"
+      (cancelled)="closeForm()"
+    />
+  }
+</div>

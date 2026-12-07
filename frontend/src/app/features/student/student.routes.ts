@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { BranchService } from '../branch/services/branch.service';
+import { StudentDetailPage } from './student-detail/student-detail.page';
 import { StudentsPage } from './students/students.page';
 import { StudentService } from './services/student.service';
 
@@ -30,5 +31,11 @@ export const STUDENT_ROUTES: Routes = [
     component: StudentsPage,
     providers: [StudentService, BranchService],
     title: 'Students | Tono',
+  },
+  {
+    path: ':id',
+    component: StudentDetailPage,
+    providers: [StudentService, BranchService],
+    title: 'Student | Tono',
   },
 ];
