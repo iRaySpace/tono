@@ -9,6 +9,8 @@ import { meRouter, profileRouter } from './modules/profile/profile.controller.js
 import { branchRouter } from './modules/branch/branch.controller.js';
 import { studentRouter } from './modules/student/student.controller.js';
 import { guardianRouter } from './modules/guardian/guardian.controller.js';
+import { attendanceRouter } from './modules/attendance/attendance.controller.js';
+import { isProduction } from './config/env.js';
 
 export const apiRouter = Router();
 
@@ -40,3 +42,13 @@ apiRouter.use('/profiles', profileRouter);
 apiRouter.use('/branches', branchRouter);
 apiRouter.use('/students', studentRouter);
 apiRouter.use('/guardians', guardianRouter);
+
+/*
+ * Attendance and money have no tables yet: their repositories keep records in
+ * this process, and a restart loses them. Harmless on a laptop, but in production
+ * it would be a school's payments quietly disappearing on the next deploy, so
+ * there these routes are a plain 404 until the tables exist.
+ */
+if (!isProduction) {
+  apiRouter.use('/branches', attendanceRouter);
+}

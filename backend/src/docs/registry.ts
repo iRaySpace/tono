@@ -44,4 +44,8 @@ export const tags = [
   { name: 'Branches', description: 'Physical locations of a school.' },
   { name: 'Students', description: 'Students, their enrollments and guardians.' },
   { name: 'Guardians', description: 'Guardians and the students they belong to.' },
+  {
+    name: 'Attendance',
+    description: 'Daily check-in per branch. Held in memory for now; not in production.',
+  },
 ];

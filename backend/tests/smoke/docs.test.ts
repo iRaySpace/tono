@@ -13,6 +13,7 @@ import { meRouter, profileRouter } from '../../src/modules/profile/profile.contr
 import { branchRouter } from '../../src/modules/branch/branch.controller.js';
 import { studentRouter } from '../../src/modules/student/student.controller.js';
 import { guardianRouter } from '../../src/modules/guardian/guardian.controller.js';
+import { attendanceRouter } from '../../src/modules/attendance/attendance.controller.js';
 
 /**
  * `/docs` is mounted only under `NODE_ENV=development`, and this suite runs as
@@ -96,6 +97,7 @@ const mounts: Array<[prefix: string, router: Router]> = [
   ['/api/v1/branches', branchRouter],
   ['/api/v1/students', studentRouter],
   ['/api/v1/guardians', guardianRouter],
+  ['/api/v1/branches', attendanceRouter],
 ];
 
 type RouteLayer = { route?: { path: string; methods: Record<string, boolean> } };

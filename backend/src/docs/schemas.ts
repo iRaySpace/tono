@@ -290,3 +290,30 @@ export const StudentDetail = registry.register(
     guardians: z.array(LinkedGuardian),
   }),
 );
+
+/* Attendance and money --------------------------------------------------- */
+
+export const AttendanceMark = registry.register(
+  'AttendanceMark',
+  z
+    .object({
+      id: uuid,
+      organization_id: uuid,
+      enrollment_id: uuid,
+      student_id: uuid,
+      branch_id: uuid,
+      date,
+      status: z.enum(['present', 'absent', 'excused']),
+      note: z.string().nullable(),
+      marked_at: timestamp.openapi({
+        description: 'When the current status was set. Moves only when the status does.',
+      }),
+      marked_by: uuid,
+      marked_by_name: z.string().nullable(),
+      student_first_name: z.string(),
+      student_last_name: z.string(),
+      created_at: timestamp,
+      updated_at: timestamp,
+    })
+    .openapi({ description: 'One mark per student, per branch, per day.' }),
+);
