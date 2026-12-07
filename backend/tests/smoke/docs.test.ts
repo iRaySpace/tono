@@ -18,6 +18,11 @@ import {
   paymentRouter,
   studentPaymentRouter,
 } from '../../src/modules/payment/payment.controller.js';
+import {
+  balanceRouter,
+  priceItemRouter,
+  studentFeeRouter,
+} from '../../src/modules/fee/fee.controller.js';
 
 /**
  * `/docs` is mounted only under `NODE_ENV=development`, and this suite runs as
@@ -103,7 +108,10 @@ const mounts: Array<[prefix: string, router: Router]> = [
   ['/api/v1/guardians', guardianRouter],
   ['/api/v1/branches', attendanceRouter],
   ['/api/v1/students', studentPaymentRouter],
+  ['/api/v1/students', studentFeeRouter],
   ['/api/v1/payments', paymentRouter],
+  ['/api/v1/price-items', priceItemRouter],
+  ['/api/v1/balances', balanceRouter],
 ];
 
 type RouteLayer = { route?: { path: string; methods: Record<string, boolean> } };

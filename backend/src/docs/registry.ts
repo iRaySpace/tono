@@ -53,4 +53,9 @@ export const tags = [
     description:
       'Money students pay, as a ledger. Held in memory for now; not in production.',
   },
+  {
+    name: 'Fees',
+    description:
+      'The price list, charges and balances. Held in memory for now; not in production.',
+  },
 ];

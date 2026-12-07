@@ -4,6 +4,8 @@ import type { Paginated } from '../../common/pagination.js';
 import type { TenantContext } from '../../common/tenant.js';
 import type { VerifiedUser } from '../../auth/auth.types.js';
 import { invalidateAllProfiles, invalidateProfile } from '../../auth/profile-cache.js';
+import { hasChargesOrItems } from '../fee/fee.repository.js';
+import { hasPayments } from '../payment/payment.repository.js';
 import { findAnyProfileById } from '../profile/profile.repository.js';
 import type {
   CreateOrganizationInput,
@@ -93,10 +95,36 @@ export async function requireOrganization(ctx: TenantContext): Promise<Organizat
   return organization;
 }
 
+/**
+ * Roadmap D3: once money has been written in one currency, the school can't move
+ * to another. Pesos plus dollars has no right answer without exchange rates.
+ */
+async function assertCurrencyMayChange(
+  ctx: TenantContext,
+  currency: string | undefined,
+): Promise<void> {
+  if (
+    !currency ||
+    !(hasPayments(ctx.organizationId) || hasChargesOrItems(ctx.organizationId))
+  ) {
+    return;
+  }
+
+  const { currency: current } = await requireOrganization(ctx);
+
+  if (current !== currency) {
+    throw new ConflictError(
+      'The currency cannot change once payments, charges or a price list exist',
+    );
+  }
+}
+
 export async function updateOwnOrganization(
   ctx: TenantContext,
   input: UpdateOrganizationInput,
 ): Promise<OrganizationWithUsage> {
+  await assertCurrencyMayChange(ctx, input.currency);
+
   const updated = await repository.updateOrganization(ctx.organizationId, input);
 
   if (!updated) {

@@ -294,6 +294,10 @@ export const StudentDetail = registry.register(
 /* Attendance and money --------------------------------------------------- */
 
 const amount = z.string().openapi({ example: '1500.00' });
+const signedAmount = z.string().openapi({
+  example: '-500.00',
+  description: 'Charged minus paid; negative is credit.',
+});
 
 export const AttendanceMark = registry.register(
   'AttendanceMark',
@@ -371,4 +375,93 @@ export const PaymentSummary = registry.register(
         'Every month in the range and every branch in every month, zero where ' +
         'nothing was collected, with every total included.',
     }),
+);
+
+export const PriceItem = registry.register(
+  'PriceItem',
+  z.object({
+    id: uuid,
+    organization_id: uuid,
+    kind: z.enum(['fee', 'package']),
+    name: z.string(),
+    price: amount,
+    currency: z.string(),
+    lessons: z.number().int().nullable(),
+    valid_for: z.number().int().nullable(),
+    valid_unit: z.enum(['weeks', 'months']).nullable(),
+    charge_count: z.number().int().nonnegative(),
+    archived_at: timestamp.nullable(),
+    created_at: timestamp,
+    updated_at: timestamp,
+  }),
+);
+
+export const Charge = registry.register(
+  'Charge',
+  z
+    .object({
+      id: uuid,
+      organization_id: uuid,
+      enrollment_id: uuid,
+      price_item_id: uuid,
+      kind: z.enum(['fee', 'package']),
+      name: z.string(),
+      amount,
+      currency: z.string(),
+      charged_on: date,
+      lessons: z.number().int().nullable(),
+      expires_on: date.nullable(),
+      note: z.string().nullable(),
+      charged_by: uuid,
+      charged_by_name: z.string().nullable(),
+      created_at: timestamp,
+      voided_at: timestamp.nullable(),
+      voided_by: uuid.nullable(),
+      voided_by_name: z.string().nullable(),
+      void_reason: z.string().nullable(),
+      lessons_used: z.number().int().nullable(),
+      lessons_left: z.number().int().nullable(),
+      expired: z.boolean(),
+    })
+    .openapi({
+      description:
+        'A fee or lesson package charged to one enrollment. Lesson counts are ' +
+        'worked out on every read from `present` attendance marks.',
+    }),
+);
+
+export const StudentBalance = registry.register(
+  'StudentBalance',
+  z.object({
+    currency: z.string(),
+    owes: signedAmount,
+    enrollments: z.array(
+      z.object({
+        enrollment_id: uuid,
+        charged: amount,
+        paid: amount,
+        owes: signedAmount,
+        lessons_left: z.number().int().nonnegative(),
+        next_expiry: date.nullable(),
+      }),
+    ),
+  }),
+);
+
+export const BalanceRow = registry.register(
+  'BalanceRow',
+  z.object({
+    student_id: uuid,
+    first_name: z.string(),
+    middle_name: z.string().nullable(),
+    last_name: z.string(),
+    branches: z.array(z.object({ branch_id: uuid, branch_name: z.string().nullable() })),
+    currency: z.string(),
+    owes: signedAmount,
+    lessons_left: z.number().int().nonnegative(),
+    next_expiry: date.nullable(),
+    lessons_expired: z.number().int().nonnegative(),
+    packages: z.number().int().nonnegative(),
+    last_payment: z.object({ paid_on: date, amount }).nullable(),
+  }),
 );

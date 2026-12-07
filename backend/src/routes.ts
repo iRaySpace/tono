@@ -14,6 +14,11 @@ import {
   paymentRouter,
   studentPaymentRouter,
 } from './modules/payment/payment.controller.js';
+import {
+  balanceRouter,
+  priceItemRouter,
+  studentFeeRouter,
+} from './modules/fee/fee.controller.js';
 import { isProduction } from './config/env.js';
 
 export const apiRouter = Router();
@@ -56,5 +61,8 @@ apiRouter.use('/guardians', guardianRouter);
 if (!isProduction) {
   apiRouter.use('/branches', attendanceRouter);
   apiRouter.use('/students', studentPaymentRouter);
+  apiRouter.use('/students', studentFeeRouter);
   apiRouter.use('/payments', paymentRouter);
+  apiRouter.use('/price-items', priceItemRouter);
+  apiRouter.use('/balances', balanceRouter);
 }
