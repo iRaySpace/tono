@@ -37,6 +37,17 @@ export type EnrollmentWithBranch = Enrollment & {
   branch_name: string | null;
 };
 
+/** One enrollment with the names a school-wide list needs: `GET /balances`. */
+export type EnrollmentInScope = {
+  id: string;
+  student_id: string;
+  branch_id: string;
+  branch_name: string | null;
+  first_name: string;
+  middle_name: string | null;
+  last_name: string;
+};
+
 /** A guardian as seen through a student, carrying the link's own attributes. */
 export type LinkedGuardian = Guardian & {
   relationship: GuardianRelationship;

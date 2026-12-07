@@ -82,6 +82,17 @@ export async function getOwnOrganization(
   return { ...organization, usage: { active_students: activeStudents } };
 }
 
+/** The caller's school, for the rules that depend on its timezone or currency. */
+export async function requireOrganization(ctx: TenantContext): Promise<Organization> {
+  const organization = await repository.findOrganizationById(ctx.organizationId);
+
+  if (!organization) {
+    throw new NotFoundError('Organization not found');
+  }
+
+  return organization;
+}
+
 export async function updateOwnOrganization(
   ctx: TenantContext,
   input: UpdateOrganizationInput,

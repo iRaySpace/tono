@@ -9,6 +9,7 @@ import { escapeLikePattern } from '../../db/filters.js';
 import type { Guardian } from '../guardian/guardian.types.js';
 import type {
   Enrollment,
+  EnrollmentInScope,
   EnrollmentWithBranch,
   LinkedGuardian,
   Student,
@@ -223,6 +224,82 @@ export async function findEnrollment(
 
   if (error) throw translateDbError(error);
   return (data as Enrollment | null) ?? null;
+}
+
+/**
+ * One of this student's enrollments, by its own id. Organization-scoped only, so
+ * the caller can tell an enrollment that is not this student's (404) from one at
+ * a branch they aren't assigned to (403, from `assertBranchAccess`).
+ */
+export async function findEnrollmentById(
+  ctx: TenantContext,
+  studentId: string,
+  enrollmentId: string,
+): Promise<Enrollment | null> {
+  const { data, error } = await db
+    .from('student_branches')
+    .select(ENROLLMENT_COLUMNS)
+    .eq('organization_id', ctx.organizationId)
+    .eq('student_id', studentId)
+    .eq('id', enrollmentId)
+    .maybeSingle();
+
+  if (error) throw translateDbError(error);
+  return (data as Enrollment | null) ?? null;
+}
+
+/** PostgREST's default ceiling on one response. */
+const ENROLLMENT_BATCH = 1000;
+
+/**
+ * Every enrollment the caller can see, whatever its status, with its student's
+ * names and its branch's. Powers `GET /balances`, which has to work out every
+ * student's balance before it can sort or filter on one, so paging happens
+ * after this rather than in the query.
+ */
+export async function listEnrollmentsInScope(
+  ctx: TenantContext,
+  branchId: string | null,
+): Promise<EnrollmentInScope[]> {
+  const enrollments: EnrollmentInScope[] = [];
+
+  for (let from = 0; ; from += ENROLLMENT_BATCH) {
+    const query = db
+      .from('student_branches')
+      .select(
+        `id, student_id, branch_id,
+         branches!student_branches_branch_fkey(branch_name),
+         students!student_branches_student_fkey!inner(first_name, middle_name, last_name)`,
+      )
+      .is('students.deleted_at', null)
+      .order('enrolled_at', { ascending: false })
+      .order('id', { ascending: true });
+
+    const { data, error } = await applyScope(query, ctx, {
+      branchColumn: 'branch_id',
+      branchId,
+    }).range(from, from + ENROLLMENT_BATCH - 1);
+
+    if (error) throw translateDbError(error);
+
+    for (const row of data ?? []) {
+      const { branches, students, ...enrollment } = row as unknown as {
+        id: string;
+        student_id: string;
+        branch_id: string;
+        branches: { branch_name: string } | null;
+        students: { first_name: string; middle_name: string | null; last_name: string };
+      };
+
+      enrollments.push({
+        ...enrollment,
+        ...students,
+        branch_name: branches?.branch_name ?? null,
+      });
+    }
+
+    if ((data ?? []).length < ENROLLMENT_BATCH) return enrollments;
+  }
 }
 
 export type EnrollmentInsert = {

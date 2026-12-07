@@ -20,6 +20,17 @@ import type {
 } from './profile.types.js';
 import * as repository from './profile.repository.js';
 
+/** "Ana Reyes", or `null` for a profile with no name yet: who a record says did it. */
+export async function profileDisplayName(
+  ctx: TenantContext,
+  id: string,
+): Promise<string | null> {
+  const profile = await repository.findProfileById(ctx, id);
+  const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ');
+
+  return name || null;
+}
+
 /** `GET /me` — identity, role, org, and branches in one call. */
 export async function getMe(auth: AuthContext): Promise<Me> {
   const profile = await repository.findAnyProfileById(auth.userId);
