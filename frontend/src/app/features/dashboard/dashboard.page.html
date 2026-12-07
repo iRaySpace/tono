@@ -1,0 +1,128 @@
+<div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div>
+      <div class="flex items-center gap-2">
+        <h2 class="text-xl font-semibold text-gray-800 dark:text-white/90">Dashboard</h2>
+        <!-- Goes with the fixture: nobody should read these numbers as their school's. -->
+        <span class="px-2 py-0.5 rounded-full text-theme-xs font-medium bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-orange-400">Sample data</span>
+      </div>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ dateLine() }}</p>
+    </div>
+
+    @if (overview() && !isNewSchool() && !notAssigned()) {
+      <div class="flex flex-wrap items-center gap-3">
+        <div>
+          <label for="dashboard-branch" class="sr-only">Branch</label>
+          <select
+            id="dashboard-branch"
+            (change)="onBranch($event)"
+            class="h-11 rounded-lg border border-gray-300 bg-transparent pl-4 pr-10 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          >
+            <option value="" [selected]="branchId() === null">{{ allLabel() }}</option>
+            @for (branch of overview()!.branches; track branch.id) {
+              <option [value]="branch.id" [selected]="branch.id === branchId()">{{ branch.name }}</option>
+            }
+          </select>
+        </div>
+        <a routerLink="/attendance" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-white rounded-lg bg-brand-500 transition hover:bg-brand-600">Check in students</a>
+      </div>
+    }
+  </div>
+
+  @if (notAssigned()) {
+    <div class="px-5 py-12 text-center rounded-2xl border border-gray-200 bg-white sm:px-6 dark:border-white/[0.05] dark:bg-white/[0.03]">
+      <h4 class="mb-1 font-medium text-gray-800 dark:text-white/90">No branches assigned to you yet</h4>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Ask an admin at your school to assign you to a branch.</p>
+    </div>
+  } @else if (overviewFailed() && !overview()) {
+    <div class="px-5 py-12 text-center rounded-2xl border border-gray-200 bg-white sm:px-6 dark:border-white/[0.05] dark:bg-white/[0.03]">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">We could not load the dashboard.</p>
+      <p class="mt-1 mb-4 text-sm text-gray-500 dark:text-gray-400">Check your connection and try again.</p>
+      <button type="button" (click)="retryOverview()" class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+        Try again
+      </button>
+    </div>
+  } @else if (overview(); as data) {
+    <div class="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-2 xl:grid-cols-4">
+      <app-stat-tile label="Checked in today" [value]="'' + data.present" [sub]="checkedInSub()" link="/attendance">
+        <svg aria-hidden="true" class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H15M10.5 3h3a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 1 0-3ZM9 13.5l2 2 4-4.5" /></svg>
+      </app-stat-tile>
+      <app-stat-tile label="Collected this month" [value]="collectedValue()" [sub]="collectedSub()" link="/payments/collected">
+        <svg aria-hidden="true" class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 9.5v5M18 9.5v5" /></svg>
+      </app-stat-tile>
+      <app-stat-tile label="Students who owe" [value]="owingValue()" [sub]="owingSub()" link="/payments">
+        <svg aria-hidden="true" class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5l3 2" /></svg>
+      </app-stat-tile>
+      <app-stat-tile label="Active students" [value]="'' + data.active_students" [sub]="activeSub()" link="/students">
+        <svg aria-hidden="true" class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2 9l10 5 10-5-10-5ZM6 11v5c2 2 4 3 6 3s4-1 6-3v-5" /></svg>
+      </app-stat-tile>
+    </div>
+
+    @if (isNewSchool()) {
+      <section aria-labelledby="setup-title" class="bg-white border border-gray-200 rounded-2xl dark:border-white/[0.05] dark:bg-white/[0.03]">
+        <div class="p-5 lg:px-6">
+          <h3 id="setup-title" class="font-semibold text-gray-800 dark:text-white/90">Set up your school</h3>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">The numbers above fill in as your front desk starts checking students in and recording payments.</p>
+        </div>
+        @for (step of setupSteps(); track step.link; let index = $index) {
+          <a [routerLink]="step.link" class="flex items-center gap-3.5 px-5 py-2.5 border-t border-gray-100 min-h-16 dark:border-white/[0.05] lg:px-6">
+            <span aria-hidden="true" class="flex items-center justify-center flex-none font-semibold rounded-full size-7 bg-brand-50 text-brand-600 text-sm dark:bg-brand-500/15 dark:text-brand-400">{{ index + 1 }}</span>
+            <span class="flex-auto min-w-0">
+              <span class="block text-sm font-medium text-gray-800 dark:text-white/90">{{ step.title }}</span>
+              <span class="block text-sm text-gray-500 dark:text-gray-400">{{ step.body }}</span>
+            </span>
+            <span class="flex-none text-sm font-medium text-brand-600 dark:text-brand-400">{{ step.cta }}</span>
+          </a>
+        }
+      </section>
+    } @else {
+      <div class="grid grid-cols-12 gap-4">
+        <section aria-labelledby="collected-title" class="col-span-12 min-w-0 p-5 bg-white border border-gray-200 rounded-2xl xl:col-span-7 dark:border-white/[0.05] dark:bg-white/[0.03] lg:px-6">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 id="collected-title" class="font-semibold text-gray-800 dark:text-white/90">Collected</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Last 6 months at {{ scopeWords() }}</p>
+            </div>
+            <a routerLink="/payments/collected" class="py-3 text-sm font-medium whitespace-nowrap text-brand-600 dark:text-brand-400">See all</a>
+          </div>
+          <app-collected-chart [summary]="data.summary" [current]="data.current_month" [locale]="locale()" [label]="chartLabel()" [currentFill]="currentFill" [fit]="true" />
+        </section>
+
+        <div class="col-span-12 min-w-0 xl:col-span-5">
+          <app-today-marks [marks]="data.marks" [scope]="scopeWords()" [timezone]="timezone()" [locale]="locale()" />
+        </div>
+
+        <div class="col-span-12 min-w-0 xl:col-span-7">
+          <app-top-owing [rows]="balances()?.top_owing ?? null" [failed]="balancesFailed()" [scope]="scopeWords()" [locale]="locale()" (retry)="retryBalances()" />
+        </div>
+
+        <div class="col-span-12 min-w-0 xl:col-span-5">
+          <app-packages-running-out [rows]="data.running_out" [scope]="scopeWords()" />
+        </div>
+
+        @if (showByBranch()) {
+          <div class="col-span-12 min-w-0">
+            <app-by-branch-table [rows]="byBranchRows()" />
+          </div>
+        }
+      </div>
+    }
+  } @else {
+    <div class="animate-pulse" aria-live="polite" aria-busy="true">
+      <span class="sr-only">Loading the dashboard…</span>
+      <div class="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-2 xl:grid-cols-4">
+        @for (tile of [1, 2, 3, 4]; track tile) {
+          <div class="p-5 space-y-3 bg-white border border-gray-200 rounded-2xl dark:border-white/[0.05] dark:bg-white/[0.03]">
+            <div class="w-12 h-12 bg-gray-100 rounded-xl dark:bg-white/[0.06]"></div>
+            <div class="w-1/2 h-3.5 bg-gray-100 rounded dark:bg-white/[0.06]"></div>
+            <div class="w-2/3 h-6 bg-gray-100 rounded dark:bg-white/[0.06]"></div>
+          </div>
+        }
+      </div>
+      <div class="grid grid-cols-12 gap-4">
+        <div class="col-span-12 bg-white border border-gray-200 h-90 rounded-2xl xl:col-span-7 dark:border-white/[0.05] dark:bg-white/[0.03]"></div>
+        <div class="col-span-12 bg-white border border-gray-200 h-90 rounded-2xl xl:col-span-5 dark:border-white/[0.05] dark:bg-white/[0.03]"></div>
+      </div>
+    </div>
+  }
+</div>

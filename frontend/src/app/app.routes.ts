@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { appGuard } from './core/guards/app.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { guestGuard } from './core/guards/guest.guard';
-import { EcommerceComponent } from './pages/dashboard/ecommerce/ecommerce.component';
 import { FormElementsComponent } from './pages/forms/form-elements/form-elements.component';
 import { BasicTablesComponent } from './pages/tables/basic-tables/basic-tables.component';
 import { BlankComponent } from './pages/blank/blank.component';
@@ -31,10 +30,9 @@ export const routes: Routes = [
     children:[
       {
         path: '',
-        component: EcommerceComponent,
         pathMatch: 'full',
-        title:
-          'Angular Ecommerce Dashboard | TailAdmin - Angular Admin Dashboard Template',
+        loadChildren: () =>
+          import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
       },
       {
         path:'calendar',
