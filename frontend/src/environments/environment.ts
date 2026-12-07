@@ -14,4 +14,9 @@ export const environment = {
   },
   /** Base URL of the Tono API. Unused until the org-creation step is built. */
   apiUrl: '/api/v1',
+  /**
+   * Answer the attendance routes from an in-memory fake. Never in production:
+   * the fake exists only until the backend builds those routes.
+   */
+  fakeAttendanceApi: false,
 };

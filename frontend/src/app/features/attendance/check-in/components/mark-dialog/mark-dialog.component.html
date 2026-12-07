@@ -1,0 +1,96 @@
+<app-modal class="modal-animated"
+  [isOpen]="isOpen"
+  (close)="cancelled.emit()"
+  className="modal-panel-in my-8 mx-4 max-h-[calc(100vh-4rem)] max-w-[520px] overflow-y-auto"
+>
+  <div class="relative w-full p-6 bg-white rounded-3xl dark:bg-gray-900 lg:p-8">
+    <h4 class="mb-1 pr-14 text-xl font-semibold text-gray-800 dark:text-white/90">Mark attendance</h4>
+    <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">
+      {{ studentName }} · today at {{ branchName }}
+    </p>
+
+    @if (errorMessage) {
+      <div class="p-3 mb-5 text-sm rounded-lg bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400">
+        {{ errorMessage }}
+      </div>
+    }
+
+    <fieldset class="min-w-0">
+      <legend class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">Status</legend>
+      <div class="flex flex-wrap gap-2">
+        @for (option of options; track option.value) {
+          <button
+            type="button"
+            [attr.aria-pressed]="status === option.value"
+            (click)="pick(option.value)"
+            [disabled]="submitting"
+            class="inline-flex items-center gap-1.5 h-11 px-3.5 text-sm font-medium border rounded-lg transition disabled:cursor-not-allowed disabled:opacity-60"
+            [class]="statusClasses(option.value)"
+          >
+            @switch (option.value) {
+              @case ('present') {
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+              }
+              @case ('absent') {
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+              }
+              @case ('excused') {
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12" /></svg>
+              }
+            }
+            {{ option.label }}
+          </button>
+        }
+      </div>
+      @if (attempted && !status) {
+        <p class="mt-1.5 text-xs text-error-600 dark:text-error-400">Choose present, absent or excused.</p>
+      }
+    </fieldset>
+
+    @if (asksReason) {
+      <div class="mt-5">
+        <label for="mark-note" class="block mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-400">
+          Reason <span class="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
+        </label>
+        <input
+          id="mark-note"
+          type="text"
+          maxlength="200"
+          placeholder="Parent called, sick, family trip…"
+          [formControl]="note"
+          class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+        />
+      </div>
+    }
+
+    <div class="flex flex-wrap items-center gap-3 mt-8">
+      @if (current) {
+        <button
+          type="button"
+          (click)="remove()"
+          [disabled]="submitting"
+          class="h-11 px-1 text-sm font-medium text-error-600 transition hover:text-error-700 disabled:cursor-not-allowed disabled:opacity-60 dark:text-error-400"
+        >
+          Remove mark
+        </button>
+      }
+      <span class="flex-1" aria-hidden="true"></span>
+      <button
+        type="button"
+        (click)="cancelled.emit()"
+        [disabled]="submitting"
+        class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03]"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        (click)="save()"
+        [disabled]="submitting"
+        class="inline-flex items-center justify-center h-11 px-4 text-sm font-medium text-white rounded-lg bg-brand-500 shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-brand-300"
+      >
+        {{ submitting ? 'Saving…' : current ? 'Save change' : 'Save' }}
+      </button>
+    </div>
+  </div>
+</app-modal>
