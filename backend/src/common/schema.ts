@@ -41,11 +41,25 @@ export const e164Phone = z
 
 export const email = z.string().trim().toLowerCase().email().max(320);
 
+/**
+ * Whether `YYYY-MM-DD` names a day that exists. Round-tripped, because
+ * `Date.parse('2026-02-30')` is not NaN: it rolls over into March.
+ */
+function isRealCalendarDate(value: string): boolean {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 /** A plain calendar date, no time and no zone: birthdates, enrollment dates. */
 export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be an ISO date (YYYY-MM-DD)')
-  .refine((value) => !Number.isNaN(Date.parse(value)), 'Must be a real calendar date');
+  .refine(isRealCalendarDate, 'Must be a real calendar date');
+
+/** A `?flag=true|false`. `z.coerce.boolean()` would read the string "false" as true. */
+export const queryBoolean = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true');
 
 /** Trimmed, non-empty, bounded — the default for every free-text column. */
 export function text(max = 120) {

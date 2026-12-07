@@ -82,6 +82,29 @@ export function applyScope<Q>(
 }
 
 /**
+ * `applyScope`'s rule for records held in process memory rather than behind
+ * PostgREST: a predicate over a row's branch id. It goes when those records get
+ * tables and their queries can use `applyScope` itself.
+ *
+ * Organization scoping is the caller's own filter; this is the branch half.
+ * Staff with no assignments fail closed here exactly as they do there.
+ */
+export function branchScope(
+  ctx: TenantContext,
+  branchId?: string | null,
+): (rowBranchId: string) => boolean {
+  const assigned = ctx.branchIds;
+
+  if (assigned !== null && assigned.length === 0) {
+    throw new ForbiddenError('Account has no branch assignments');
+  }
+
+  return (rowBranchId) =>
+    (assigned === null || assigned.includes(rowBranchId)) &&
+    (!branchId || rowBranchId === branchId);
+}
+
+/**
  * A uuid no row will ever have, used to express "match nothing" without a
  * second code path. PostgREST has no literal false predicate.
  */

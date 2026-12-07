@@ -57,6 +57,17 @@ export class InternalError extends AppError {
   }
 }
 
+/**
+ * One entry of a `ValidationError`'s details, for a rule Zod cannot check on its
+ * own (today at the school, the currency's decimals). Shaped like the issues
+ * `validate` raises, so a form puts it on the same control.
+ */
+export type FieldIssue = { path: string; message: string; code: string };
+
+export function fieldIssue(path: string, message: string): FieldIssue {
+  return { path, message, code: 'custom' };
+}
+
 export function isAppError(error: unknown): error is AppError {
   return error instanceof AppError;
 }
